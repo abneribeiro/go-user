@@ -3,6 +3,7 @@
 
 # Go build artifacts (air live-reload output, compiled binaries)
 /cmd/api/tmp/
+/bin/
 *.exe
 
 # Test and coverage output
