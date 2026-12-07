@@ -1,3 +1,4 @@
+// Package problem writes RFC 9457 application/problem+json responses.
 package problem
 
 import (
@@ -13,11 +14,9 @@ type Problem struct {
 }
 
 func Write(w http.ResponseWriter, status int, detail string) {
-	// Serialize BEFORE writing the status, same reason as writeJSON:
-	// a failure after WriteHeader leaves a truncated body behind a sent status.
 	buf, err := json.Marshal(Problem{
 		Type:   "about:blank",
-		Title:  http.StatusText(status), // "Not Found", "Conflict"…
+		Title:  http.StatusText(status),
 		Status: status,
 		Detail: detail,
 	})

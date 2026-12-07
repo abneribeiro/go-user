@@ -1,12 +1,15 @@
 package user
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -21,47 +24,52 @@ func newFake() *fakeRepo {
 	return &fakeRepo{items: make(map[int64]User), nextID: 1}
 }
 
-func (f *fakeRepo) Create(_ context.Context, t *User) error {
+func (f *fakeRepo) Create(_ context.Context, u *User) error {
 	if f.err != nil {
 		return f.err
 	}
 	for _, existing := range f.items {
-		if strings.EqualFold(existing.Email, t.Email) {
+		if strings.EqualFold(existing.Email, u.Email) {
 			return ErrDuplicate
 		}
 	}
-	t.ID = f.nextID
-	t.Version = 1
+	u.ID = f.nextID
+	u.Version = 1
 	f.nextID++
-	f.items[t.ID] = *t
+	f.items[u.ID] = *u
 	return nil
 }
 
 func (f *fakeRepo) Get(_ context.Context, id int64) (User, error) {
-	t, ok := f.items[id]
+	u, ok := f.items[id]
 	if !ok {
 		return User{}, ErrNotFound
 	}
-	return t, nil
+	return u, nil
 }
 
-func (f *fakeRepo) List(context.Context, Filter) ([]User, int, error) {
-	return nil, 0, nil
+func (f *fakeRepo) List(_ context.Context, flt Filter) ([]User, int, error) {
+	all := make([]User, 0, len(f.items))
+	for _, u := range f.items {
+		all = append(all, u)
+	}
+	slices.SortFunc(all, func(a, b User) int { return cmp.Compare(b.ID, a.ID) })
+
+	start := min(flt.Offset, len(all))
+	end := min(start+flt.Limit, len(all))
+	return all[start:end], len(all), nil
 }
 
-// Update mirrors the optimistic locking the real repository does. A fake that
-// accepts any version would let the handler tests pass against behaviour the
-// database does not have.
-func (f *fakeRepo) Update(_ context.Context, t *User) error {
-	cur, ok := f.items[t.ID]
+func (f *fakeRepo) Update(_ context.Context, u *User) error {
+	cur, ok := f.items[u.ID]
 	if !ok {
 		return ErrNotFound
 	}
-	if cur.Version != t.Version {
+	if cur.Version != u.Version {
 		return ErrConflict
 	}
-	t.Version = cur.Version + 1
-	f.items[t.ID] = *t
+	u.Version = cur.Version + 1
+	f.items[u.ID] = *u
 	return nil
 }
 
@@ -73,12 +81,10 @@ func (f *fakeRepo) Delete(_ context.Context, id int64) error {
 	return nil
 }
 
-// newTestServer returns a mux with the routes registered and the repo behind
-// them, so tests can drive the handlers the way the server does.
 func newTestServer(t *testing.T) (*http.ServeMux, *fakeRepo) {
 	t.Helper()
 	repo := newFake()
-	h := NewHandler(repo, *slog.New(slog.NewTextHandler(io.Discard, nil)))
+	h := NewHandler(repo, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	mux := http.NewServeMux()
 	h.RegisterRoutes(mux)
 	return mux, repo
@@ -123,13 +129,11 @@ func TestCreateInputValidate(t *testing.T) {
 		{name: "simple name", in: CreateInput{Name: "john doe", Email: "john@example.com"}},
 		{name: "only spaces", in: CreateInput{Name: "   ", Email: "john@example.com"}, wantErr: true},
 		{
-			name:    "51 caracteres",
+			name:    "51 characters",
 			in:      CreateInput{Name: strings.Repeat("a", 51), Email: "john@example.com"},
 			wantErr: true,
 		},
 		{
-			// mail.ParseAddress accepts this: it is a valid RFC 5322 address
-			// with a display name, and storing it raw is identity spoofing.
 			name:    "display name",
 			in:      CreateInput{Name: "Abner", Email: "Victim <attacker@evil.com>"},
 			wantErr: true,
@@ -145,7 +149,7 @@ func TestCreateInputValidate(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			err := c.in.Validate()
 			if (err != nil) != c.wantErr {
-				t.Fatalf("Validate() = %v, queria erro: %v", err, c.wantErr)
+				t.Fatalf("Validate() = %v, wantErr %v", err, c.wantErr)
 			}
 		})
 	}
@@ -156,8 +160,6 @@ func TestCreateInputNormalizesEmail(t *testing.T) {
 	if err := in.Validate(); err != nil {
 		t.Fatal(err)
 	}
-	// The unique index is on lower(email); without this the database is
-	// case-insensitive and the application is not.
 	if in.Email != "john@example.com" {
 		t.Fatalf("email = %q, wanted %q", in.Email, "john@example.com")
 	}
@@ -169,14 +171,14 @@ func TestCreateHandler(t *testing.T) {
 	rec := do(t, mux, http.MethodPost, "/v1/users", `{"name":"john doe","email":"john@example.com"}`)
 
 	if rec.Code != http.StatusCreated {
-		t.Fatalf("status = %d, queria 201", rec.Code)
+		t.Fatalf("status = %d, wanted 201", rec.Code)
 	}
 	var got User
 	if err := json.NewDecoder(rec.Body).Decode(&got); err != nil {
 		t.Fatal(err)
 	}
 	if got.ID == 0 || got.Name != "john doe" || got.Email != "john@example.com" {
-		t.Fatalf("resposta inesperada: %+v", got)
+		t.Fatalf("unexpected response: %+v", got)
 	}
 	if want := "/v1/users/1"; rec.Header().Get("Location") != want {
 		t.Fatalf("Location = %q, wanted %q", rec.Header().Get("Location"), want)
@@ -194,13 +196,8 @@ func TestProblemResponsesAreProblemJSON(t *testing.T) {
 	if rec.Code != http.StatusNotFound {
 		t.Fatalf("status = %d, wanted 404", rec.Code)
 	}
-	// A misspelled header name meant Go sniffed the body and clients checking
-	// for problem+json never took that branch.
 	if ct := rec.Header().Get("Content-Type"); ct != "application/problem+json" {
 		t.Fatalf("Content-Type = %q, wanted application/problem+json", ct)
-	}
-	if rec.Header().Get("Context-Type") != "" {
-		t.Fatal("the misspelled Context-Type header is back")
 	}
 	var p struct {
 		Type   string `json:"type"`
@@ -300,22 +297,19 @@ func TestGetInvalidID(t *testing.T) {
 
 func TestDeleteIsNotSilentlyIdempotent(t *testing.T) {
 	mux, _ := newTestServer(t)
-	u := seed(t, mux, "Gone", "gone@example.com")
+	seed(t, mux, "Gone", "gone@example.com")
 
 	if rec := do(t, mux, http.MethodDelete, "/v1/users/1", ""); rec.Code != http.StatusNoContent {
 		t.Fatalf("first delete = %d, wanted 204", rec.Code)
 	}
-	// Deleting a row that is not there is not a success to report as one.
 	if rec := do(t, mux, http.MethodDelete, "/v1/users/1", ""); rec.Code != http.StatusNotFound {
 		t.Fatalf("second delete = %d, wanted 404", rec.Code)
 	}
-	_ = u
 }
 
 func TestListRejectsOutOfRangePagination(t *testing.T) {
 	mux, _ := newTestServer(t)
 
-	// Without the cap, ?limit=10000000 is a one-line attack.
 	for _, q := range []string{"?limit=0", "?limit=101", "?limit=10000000", "?limit=abc", "?offset=-1"} {
 		rec := do(t, mux, http.MethodGet, "/v1/users"+q, "")
 		if rec.Code != http.StatusBadRequest {
@@ -330,8 +324,6 @@ func TestUpdateRequiresIfMatch(t *testing.T) {
 
 	rec := do(t, mux, http.MethodPatch, "/v1/users/1", `{"name":"New"}`)
 
-	// Without If-Match the PATCH is a blind read-modify-write, which is the
-	// lost update this endpoint refuses to perform.
 	if rec.Code != http.StatusPreconditionRequired {
 		t.Fatalf("status = %d, wanted 428 (%s)", rec.Code, rec.Body)
 	}
@@ -341,19 +333,16 @@ func TestUpdateRejectsStaleVersion(t *testing.T) {
 	mux, _ := newTestServer(t)
 	seed(t, mux, "Abner", "abner@example.com")
 
-	// First writer wins and moves the version to 2.
 	if rec := do(t, mux, http.MethodPatch, "/v1/users/1", `{"name":"Winner"}`,
 		"If-Match", `"1"`); rec.Code != http.StatusOK {
 		t.Fatalf("first patch = %d, wanted 200", rec.Code)
 	}
-	// Second writer still holds version 1 and must be told, not obeyed.
 	rec := do(t, mux, http.MethodPatch, "/v1/users/1", `{"email":"other@example.com"}`,
 		"If-Match", `"1"`)
 	if rec.Code != http.StatusPreconditionFailed {
 		t.Fatalf("stale patch = %d, wanted 412 (%s)", rec.Code, rec.Body)
 	}
 
-	// And the winner's write survived intact.
 	var got User
 	getRec := do(t, mux, http.MethodGet, "/v1/users/1", "")
 	if err := json.NewDecoder(getRec.Body).Decode(&got); err != nil {
@@ -396,7 +385,7 @@ func TestUpdateRejectsMalformedIfMatch(t *testing.T) {
 	mux, _ := newTestServer(t)
 	seed(t, mux, "Abner", "abner@example.com")
 
-	for _, v := range []string{"*", "not-a-number", `"0"`, `""`} {
+	for _, v := range []string{"*", `W/"1"`, "not-a-number", `"0"`, `""`} {
 		rec := do(t, mux, http.MethodPatch, "/v1/users/1", `{"name":"New"}`, "If-Match", v)
 		if rec.Code != http.StatusBadRequest {
 			t.Fatalf("If-Match %q: status = %d, wanted 400", v, rec.Code)
@@ -421,5 +410,52 @@ func TestUpdateValidatesFinalState(t *testing.T) {
 		"If-Match", `"1"`)
 	if rec.Code != http.StatusUnprocessableEntity {
 		t.Fatalf("status = %d, wanted 422 (%s)", rec.Code, rec.Body)
+	}
+}
+
+func TestListReturnsPageNewestFirst(t *testing.T) {
+	mux, _ := newTestServer(t)
+	for i := range 3 {
+		seed(t, mux, "User", fmt.Sprintf("u%d@example.com", i))
+	}
+
+	rec := do(t, mux, http.MethodGet, "/v1/users?limit=2&offset=1", "")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, wanted 200 (%s)", rec.Code, rec.Body)
+	}
+	var got page
+	if err := json.NewDecoder(rec.Body).Decode(&got); err != nil {
+		t.Fatal(err)
+	}
+	if got.Total != 3 || got.Limit != 2 || got.Offset != 1 {
+		t.Fatalf("envelope = total %d limit %d offset %d, wanted 3/2/1", got.Total, got.Limit, got.Offset)
+	}
+	if len(got.Items) != 2 || got.Items[0].ID != 2 || got.Items[1].ID != 1 {
+		t.Fatalf("items = %+v, wanted ids 2 and 1", got.Items)
+	}
+}
+
+func TestListDefaultsToTwentyAndEmptyArray(t *testing.T) {
+	mux, _ := newTestServer(t)
+
+	rec := do(t, mux, http.MethodGet, "/v1/users", "")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, wanted 200", rec.Code)
+	}
+	if body := rec.Body.String(); !strings.Contains(body, `"items":[]`) || !strings.Contains(body, `"limit":20`) {
+		t.Fatalf("body = %s, wanted an empty items array and limit 20", body)
+	}
+}
+
+func TestGetReturnsETag(t *testing.T) {
+	mux, _ := newTestServer(t)
+	seed(t, mux, "Abner", "abner@example.com")
+
+	rec := do(t, mux, http.MethodGet, "/v1/users/1", "")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, wanted 200", rec.Code)
+	}
+	if got := rec.Header().Get("ETag"); got != `"1"` {
+		t.Fatalf("ETag = %q, wanted %q", got, `"1"`)
 	}
 }

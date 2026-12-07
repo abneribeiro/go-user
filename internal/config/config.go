@@ -26,9 +26,7 @@ func Load() (Config, error) {
 		DatabaseURL: str("DATABASE_URL", ""),
 	}
 
-	// A malformed value is not the same as an unset one. Silently falling
-	// back turns MAX_BODY_BYTES=abc into "the body limit is whatever the
-	// default is" — a security control misconfigured without a word.
+	// A malformed value is an error, never a silent fallback to the default.
 	if cfg.ReadTimeout, err = dur("READ_TIMEOUT", 5*time.Second); err != nil {
 		return Config{}, err
 	}
@@ -41,17 +39,15 @@ func Load() (Config, error) {
 	if cfg.ShutdownTimeout, err = dur("SHUTDOWN_TIMEOUT", 15*time.Second); err != nil {
 		return Config{}, err
 	}
-	if cfg.MaxBodyBytes, err = num("MAX_BODY_BYTES", 1<<20); err != nil { // 1MB
+	if cfg.MaxBodyBytes, err = num("MAX_BODY_BYTES", 1<<20); err != nil {
 		return Config{}, err
 	}
 
-	//without database there is no service
 	if cfg.DatabaseURL == "" {
 		return Config{}, fmt.Errorf("config: DATABASE_URL is required")
 	}
 
-	// The per-handler timeout has to fire before the server gives up writing,
-	// otherwise the connection is cut before the 503 can leave.
+	// The handler timeout must fire first, or the 503 never reaches the client.
 	if cfg.HandlerTimeout >= cfg.WriteTimeout {
 		return Config{}, fmt.Errorf(
 			"config: HANDLER_TIMEOUT (%s) must be shorter than WRITE_TIMEOUT (%s)",
@@ -88,7 +84,7 @@ func dur(key string, def time.Duration) (time.Duration, error) {
 		return def, nil
 	}
 
-	d, err := time.ParseDuration(raw) // "5s", "1m30s"
+	d, err := time.ParseDuration(raw)
 	if err != nil || d <= 0 {
 		return 0, fmt.Errorf("config: %s must be a positive duration, got %q", key, raw)
 	}

@@ -17,10 +17,6 @@ func discardLogger() *slog.Logger {
 	return slog.New(slog.NewTextHandler(io.Discard, nil))
 }
 
-// TestWrapperKeepsFlusher is the one that matters for a reverse proxy: wrapping
-// a ResponseWriter in a new type hides the optional interfaces the original
-// implemented, and without Unwrap http.ResponseController cannot reach them
-// either. SSE, streaming responses and a streaming ReverseProxy all die here.
 func TestWrapperKeepsFlusher(t *testing.T) {
 	var sawFlusher, sawHijacker, controllerWorks bool
 
@@ -44,7 +40,6 @@ func TestWrapperKeepsFlusher(t *testing.T) {
 	}
 }
 
-// The chain must install exactly one wrapper, not one per middleware.
 func TestWrapperIsInstalledOnce(t *testing.T) {
 	var inner http.ResponseWriter
 
@@ -81,9 +76,6 @@ func TestRecoverPanicWritesProblemJSON(t *testing.T) {
 	}
 }
 
-// A panic after the response has started cannot be answered with a 500: the
-// status is already on the wire, and writing again only earns a
-// "superfluous response.WriteHeader call".
 func TestRecoverPanicAfterHeaderDoesNotWriteAgain(t *testing.T) {
 	h := recoverPanic(discardLogger())(http.HandlerFunc(
 		func(w http.ResponseWriter, r *http.Request) {
@@ -103,8 +95,6 @@ func TestRecoverPanicAfterHeaderDoesNotWriteAgain(t *testing.T) {
 	}
 }
 
-// http.ErrAbortHandler is a deliberate panic — httputil.ReverseProxy uses it to
-// abort a response. Swallowing it turns a normal event into a logged 500.
 func TestRecoverPanicRepanicsErrAbortHandler(t *testing.T) {
 	defer func() {
 		if v := recover(); v != http.ErrAbortHandler {
@@ -137,7 +127,6 @@ func TestRequestIDHonoursSafeClientValue(t *testing.T) {
 }
 
 func TestRequestIDRejectsUnsafeClientValue(t *testing.T) {
-	// The id ends up in log lines; newlines in it are log injection.
 	unsafe := []string{
 		"bad\r\nX-Injected: 1",
 		"bad\nmore",
@@ -175,8 +164,6 @@ func TestRequireJSONRejectsOtherContentTypes(t *testing.T) {
 	}{
 		{"application/json", http.StatusCreated},
 		{"application/json; charset=utf-8", http.StatusCreated},
-		// One of the three content types a plain <form> can send with no
-		// CORS preflight — cheap defence against simple CSRF.
 		{"text/plain", http.StatusUnsupportedMediaType},
 		{"application/x-www-form-urlencoded", http.StatusUnsupportedMediaType},
 		{"multipart/form-data", http.StatusUnsupportedMediaType},
@@ -211,8 +198,6 @@ func TestRequireJSONIgnoresReads(t *testing.T) {
 	}
 }
 
-// The 1MB limit was already enforced; the client just could not tell that
-// size was the problem, because every decode error came back as 400.
 func TestOversizedBodyIs413(t *testing.T) {
 	const limit = 1024
 
@@ -278,14 +263,11 @@ func TestResponseWriterCountsBytes(t *testing.T) {
 	}
 }
 
-// The per-request deadline has to actually fire, and the wrapper installed
-// around it has to record the status it produced rather than the 200 it
-// optimistically started with.
 func TestTimeoutHandlerCutsSlowHandlers(t *testing.T) {
 	var logged int
 
 	stuck := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		<-r.Context().Done() // a handler parked on a slow query
+		<-r.Context().Done()
 	})
 
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
@@ -294,7 +276,6 @@ func TestTimeoutHandlerCutsSlowHandlers(t *testing.T) {
 	h = requestLogger(logger)(h)
 	h = recoverPanic(logger)(h)
 
-	// Peek at what the chain recorded by wrapping once more on the outside.
 	probe := &responseWriter{ResponseWriter: httptest.NewRecorder(), status: http.StatusOK}
 	h.ServeHTTP(probe, httptest.NewRequest(http.MethodGet, "/v1/users", nil))
 	logged = probe.status

@@ -25,26 +25,19 @@ func main() {
 
 func run() error {
 	cfg, err := config.Load()
-
 	if err != nil {
 		return err
 	}
 
 	lg := logger.New(cfg.Env)
 
-	// root ctx: Ctrl+C or orchestrator's SIGTERM cancels everything
-	// that descends from it — including in-flight queries.
-
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-
 	defer stop()
 
 	db, err := database.Open(ctx, cfg.DatabaseURL)
-
 	if err != nil {
 		return err
 	}
-
 	defer db.Close()
 
 	if err := database.Migrate(ctx, db); err != nil {
@@ -60,10 +53,8 @@ func run() error {
 	}
 
 	errCh := make(chan error, 1)
-
 	go func() {
 		lg.Info("listening", slog.String("addr", srv.Addr))
-
 		if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			errCh <- err
 		}
@@ -76,10 +67,7 @@ func run() error {
 		lg.Info("shutting down")
 	}
 
-	shutCtx, cancel := context.WithTimeout(
-		context.WithoutCancel(ctx), cfg.ShutdownTimeout)
-
+	shutCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), cfg.ShutdownTimeout)
 	defer cancel()
-
 	return srv.Shutdown(shutCtx)
 }

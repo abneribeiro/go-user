@@ -15,8 +15,7 @@ import (
 	"github.com/abneribeiro/go-user/internal/problem"
 )
 
-// responseWriter is the single wrapper in the chain. It is created once, by
-// the outermost middleware, and everything inside reads from it.
+// responseWriter is installed once by the outermost middleware and shared by the rest.
 type responseWriter struct {
 	http.ResponseWriter
 	status      int
@@ -24,11 +23,7 @@ type responseWriter struct {
 	wroteHeader bool
 }
 
-// Unwrap hands the original ResponseWriter to http.ResponseController, which
-// is how Flush, Hijack and SetWriteDeadline reach through middleware since
-// Go 1.20. Without it a wrapper silently strips http.Flusher from the handler,
-// and SSE, streaming responses and a streaming ReverseProxy stop working.
-// The rule for anything that wraps a ResponseWriter: always implement Unwrap.
+// Unwrap lets http.ResponseController reach Flush, Hijack and deadlines.
 func (w *responseWriter) Unwrap() http.ResponseWriter { return w.ResponseWriter }
 
 func (w *responseWriter) WriteHeader(code int) {
@@ -48,11 +43,8 @@ func (w *responseWriter) Write(b []byte) (int, error) {
 	return n, err
 }
 
-// Unwrap alone is not enough: it fixes http.ResponseController, but code that
-// type-asserts w.(http.Flusher) or w.(http.Hijacker) directly — which is most
-// pre-1.20 code, and plenty of libraries still — sees a plain ResponseWriter.
-// Forwarding both explicitly is what chi's WrapResponseWriter does too.
-
+// Flush and Hijack are forwarded for code that type-asserts instead of using
+// http.ResponseController.
 func (w *responseWriter) Flush() {
 	if !w.wroteHeader {
 		w.WriteHeader(http.StatusOK)
@@ -63,14 +55,12 @@ func (w *responseWriter) Flush() {
 func (w *responseWriter) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	conn, buf, err := http.NewResponseController(w.ResponseWriter).Hijack()
 	if err == nil {
-		// The connection belongs to the caller now: nothing downstream,
-		// recoverPanic included, may write a status to it.
+		// The connection belongs to the caller now; nothing may write a status to it.
 		w.wroteHeader = true
 	}
 	return conn, buf, err
 }
 
-// wrap returns the wrapper already in the chain, or installs one.
 func wrap(w http.ResponseWriter) *responseWriter {
 	if rw, ok := w.(*responseWriter); ok {
 		return rw
@@ -78,9 +68,7 @@ func wrap(w http.ResponseWriter) *responseWriter {
 	return &responseWriter{ResponseWriter: w, status: http.StatusOK}
 }
 
-// safeRequestID guards what goes into the logs and back out in a header.
-// An id that carries newlines is log injection; one with no length limit is
-// an unbounded write on every log line.
+// safeRequestID bounds the length and charset of a client id, which ends up in logs.
 func safeRequestID(s string) bool {
 	if len(s) == 0 || len(s) > 64 {
 		return false
@@ -99,8 +87,6 @@ func safeRequestID(s string) bool {
 
 func requestID(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		// Honour the caller's id so a trace survives across services, but
-		// never trust its shape.
 		id := r.Header.Get("X-Request-ID")
 		if !safeRequestID(id) {
 			var b [8]byte
@@ -142,9 +128,7 @@ func recoverPanic(log *slog.Logger) func(http.Handler) http.Handler {
 				if v == nil {
 					return
 				}
-				// ErrAbortHandler is a deliberate panic — it is how
-				// httputil.ReverseProxy aborts a response. Logging it as an
-				// error fills the logs with false positives.
+				// ErrAbortHandler is a deliberate abort, not a failure.
 				if v == http.ErrAbortHandler {
 					panic(v)
 				}
@@ -153,9 +137,7 @@ func recoverPanic(log *slog.Logger) func(http.Handler) http.Handler {
 					slog.Any("value", v),
 					slog.String("stack", string(debug.Stack())))
 
-				// The status is already on the wire: writing now only earns a
-				// "superfluous response.WriteHeader call". Cutting the
-				// connection is all that is left.
+				// The status is already on the wire; nothing useful can be written.
 				if rw.wroteHeader {
 					return
 				}
@@ -176,10 +158,8 @@ func secureHeaders(next http.Handler) http.Handler {
 	})
 }
 
-// requireJSON rejects bodies this API does not parse. text/plain is one of the
-// three content types a plain <form> can send without a CORS preflight, so
-// turning it away is cheap defence against simple CSRF as well as against
-// ambiguity about how the body was meant to be read.
+// requireJSON also blocks the content types a plain <form> can send without a
+// CORS preflight, which is cheap protection against simple CSRF.
 func requireJSON(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.Method {
