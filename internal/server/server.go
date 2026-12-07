@@ -6,6 +6,7 @@ import (
 	"net/http"
 
 	"github.com/abneribeiro/go-user/internal/config"
+	"github.com/abneribeiro/go-user/internal/docs"
 	"github.com/abneribeiro/go-user/internal/problem"
 	"github.com/abneribeiro/go-user/internal/user"
 )
@@ -34,6 +35,7 @@ func New(d Deps) http.Handler {
 		writeStatusOK(w)
 	})
 
+	docs.Register(mux)
 	user.NewHandler(user.NewPostgresRepository(d.DB), d.Log).RegisterRoutes(mux)
 
 	var h http.Handler = mux

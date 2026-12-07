@@ -1,0 +1,270 @@
+openapi: 3.1.0
+info:
+  title: go-user
+  version: 1.0.0
+  description: |
+    A REST API for user management.
+
+    Errors are `application/problem+json` (RFC 9457). `PATCH` is a conditional
+    update: send the strong `ETag` from `GET` in `If-Match`.
+
+    Every response carries an `X-Request-ID` header; a safe client-supplied value
+    (up to 64 of `A-Za-z0-9-_.`) is echoed back. A request that runs past
+    `HANDLER_TIMEOUT` gets a 503 whose JSON body is served as `text/plain`.
+  license:
+    name: MIT
+    identifier: MIT
+servers:
+  - url: http://localhost:8080
+tags:
+  - name: users
+  - name: health
+
+paths:
+  /healthz:
+    get:
+      tags: [health]
+      summary: Liveness
+      operationId: healthz
+      responses:
+        "200":
+          $ref: "#/components/responses/StatusOK"
+
+  /readyz:
+    get:
+      tags: [health]
+      summary: Readiness, pings the database
+      operationId: readyz
+      responses:
+        "200":
+          $ref: "#/components/responses/StatusOK"
+        "503":
+          $ref: "#/components/responses/Problem"
+
+  /v1/users:
+    get:
+      tags: [users]
+      summary: List users, newest first
+      operationId: listUsers
+      parameters:
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+        - name: offset
+          in: query
+          schema: { type: integer, minimum: 0, default: 0 }
+      responses:
+        "200":
+          description: A page of users
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/UserPage" }
+        "400":
+          $ref: "#/components/responses/Problem"
+        "500":
+          $ref: "#/components/responses/Problem"
+    post:
+      tags: [users]
+      summary: Create a user
+      operationId: createUser
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateUserInput" }
+      responses:
+        "201":
+          description: Created
+          headers:
+            Location:
+              schema: { type: string, example: /v1/users/1 }
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/User" }
+        "400":
+          $ref: "#/components/responses/Problem"
+        "500":
+          $ref: "#/components/responses/Problem"
+        "409":
+          description: Email already in use
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+        "413":
+          $ref: "#/components/responses/Problem"
+        "415":
+          $ref: "#/components/responses/Problem"
+        "422":
+          $ref: "#/components/responses/Problem"
+
+  /v1/users/{id}:
+    parameters:
+      - $ref: "#/components/parameters/UserID"
+    get:
+      tags: [users]
+      summary: Fetch a user
+      operationId: getUser
+      responses:
+        "200":
+          description: The user
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/User" }
+        "400":
+          $ref: "#/components/responses/Problem"
+        "500":
+          $ref: "#/components/responses/Problem"
+        "404":
+          $ref: "#/components/responses/Problem"
+    patch:
+      tags: [users]
+      summary: Partially update a user
+      description: Only the fields sent are changed. Requires the current `ETag` in `If-Match`.
+      operationId: updateUser
+      parameters:
+        - name: If-Match
+          in: header
+          required: true
+          description: Strong ETag from GET. `*` and weak tags (`W/"1"`) are rejected with 400.
+          schema: { type: string, example: '"1"' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/UpdateUserInput" }
+      responses:
+        "200":
+          description: The updated user
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/User" }
+        "400":
+          $ref: "#/components/responses/Problem"
+        "500":
+          $ref: "#/components/responses/Problem"
+        "404":
+          $ref: "#/components/responses/Problem"
+        "409":
+          $ref: "#/components/responses/Problem"
+        "412":
+          description: The user changed since it was read
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+        "413":
+          $ref: "#/components/responses/Problem"
+        "415":
+          $ref: "#/components/responses/Problem"
+        "422":
+          $ref: "#/components/responses/Problem"
+        "428":
+          description: If-Match is missing
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+    delete:
+      tags: [users]
+      summary: Delete a user
+      operationId: deleteUser
+      responses:
+        "204":
+          description: Deleted
+        "400":
+          $ref: "#/components/responses/Problem"
+        "500":
+          $ref: "#/components/responses/Problem"
+        "404":
+          $ref: "#/components/responses/Problem"
+
+components:
+  parameters:
+    UserID:
+      name: id
+      in: path
+      required: true
+      schema: { type: integer, format: int64, minimum: 1 }
+
+  headers:
+    XRequestID:
+      description: Request id, echoed from the request when safe, otherwise generated
+      schema: { type: string, example: 3f2a9c1b7d4e8f60 }
+    ETag:
+      description: Current version of the user, to send back in If-Match
+      schema: { type: string, example: '"1"' }
+
+  responses:
+    StatusOK:
+      description: OK
+      headers:
+        X-Request-ID:
+          $ref: "#/components/headers/XRequestID"
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              status: { type: string, example: ok }
+    Problem:
+      description: Error
+      headers:
+        X-Request-ID:
+          $ref: "#/components/headers/XRequestID"
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
+
+  schemas:
+    User:
+      type: object
+      required: [id, name, email, version, created_at, updated_at]
+      properties:
+        id: { type: integer, format: int64, example: 1 }
+        name: { type: string, example: Ada Lovelace }
+        email: { type: string, format: email, example: ada@example.com }
+        version: { type: integer, example: 1 }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+
+    CreateUserInput:
+      type: object
+      additionalProperties: false
+      required: [name, email]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 50, example: Ada Lovelace }
+        email: { type: string, format: email, maxLength: 200, example: ada@example.com }
+
+    UpdateUserInput:
+      type: object
+      additionalProperties: false
+      description: Omitted or null fields are left unchanged.
+      properties:
+        name: { type: [string, "null"], minLength: 1, maxLength: 50 }
+        email: { type: [string, "null"], format: email, maxLength: 200 }
+
+    UserPage:
+      type: object
+      required: [items, total, limit, offset]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/User" }
+        total: { type: integer, example: 1 }
+        limit: { type: integer, example: 20 }
+        offset: { type: integer, example: 0 }
+
+    Problem:
+      type: object
+      required: [type, title, status]
+      properties:
+        type: { type: string, example: about:blank }
+        title: { type: string, example: Not Found }
+        status: { type: integer, example: 404 }
+        detail: { type: string, example: user not found }
