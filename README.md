@@ -12,6 +12,7 @@
 -   no framework, no orm, no di container: just `net/http` and `database/sql`
 -   errors as `application/problem+json` (rfc 9457), from a single domain-to-status translation point
 -   structured logging with `log/slog`, request ids threaded through `context.Context`
+-   openapi 3.1 spec served with scalar and swagger ui
 -   stack: `go 1.26`, `postgres 16`, `docker`
 
 ## **design & trade-offs**
@@ -28,31 +29,38 @@ needs go 1.26 and either docker or a running postgres.
 
 ```bash
 cp .env.example .env
-make db-up      # postgres on localhost:5433
+make db-up      # postgres on localhost:5433, with a users_test database
 make run        # api on localhost:8080
+make seed       # optional: ten sample users, safe to run twice
 ```
+
+then open [localhost:8080/docs](http://localhost:8080/docs) (scalar) or [localhost:8080/swagger](http://localhost:8080/swagger) (swagger ui). the raw spec is at `/openapi.yaml`.
 
 or run everything in containers:
 
 ```bash
-docker compose up --build
+docker compose up --build -d
+docker compose run --rm --entrypoint /seed api   # optional seed
 ```
 
 ## **testing**
 
 ```bash
-go test ./...                        # unit tests, no external dependencies
-go test -race ./...                  # same, with the race detector (needs a c toolchain)
-TEST_DATABASE_URL=postgres://postgres:dev@localhost:5433/users?sslmode=disable \
-  go test -tags=integration ./...    # repository against real postgres
+make test               # unit tests, no external dependencies
+make test-race          # same, with the race detector
+make test-integration   # repository and full http flow against real postgres
+make lint               # gofmt and go vet
 ```
 
 -   integration tests sit behind a build tag and skip themselves without `TEST_DATABASE_URL`
--   ci runs `gofmt`, `go vet`, the unit suite with `-race` and the integration suite against a postgres service
+-   they truncate the `users` table, so point `TEST_DATABASE_URL` at `users_test`, never at the dev database. the init script only runs on a fresh volume: after `docker compose down -v`, or create it by hand
+-   ci runs lint, the unit suite with `-race`, the integration suite against a postgres service and a cached docker build, as parallel jobs
 
 ## **docs**
 
 -   [api reference and configuration](docs/api.md)
+-   [architecture](docs/architecture.md): layout, request lifecycle, errors and persistence
+-   [development](docs/development.md): local setup, docker, testing and ci
 -   the design decisions behind this code (native routing, hand-written middleware, embedded migrations, `problem+json`) are walked through in [building a rest api in go without frameworks](https://www.abneribeiro.com/go-crud)
 
 ## **license**

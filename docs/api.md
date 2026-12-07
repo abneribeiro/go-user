@@ -11,6 +11,9 @@
 | GET    | `/v1/users/{id}` | fetch a single user                  |
 | PATCH  | `/v1/users/{id}` | partial update, requires `If-Match`  |
 | DELETE | `/v1/users/{id}` | delete a user                        |
+| GET    | `/docs`          | api reference (scalar)               |
+| GET    | `/swagger`       | api reference (swagger ui)           |
+| GET    | `/openapi.yaml`  | openapi 3.1 spec                     |
 
 ## **behaviour**
 
@@ -45,3 +48,5 @@ read from the environment (`.env` is loaded by the `Makefile`). only `DATABASE_U
 | `HANDLER_TIMEOUT`  | `5s`          |
 | `SHUTDOWN_TIMEOUT` | `15s`         |
 | `MAX_BODY_BYTES`   | `1048576`     |
+
+`TEST_DATABASE_URL` is read only by the integration tests.
