@@ -1,27 +1,22 @@
 name: ci
 
-on: [push, pull_request]
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
 
 jobs:
-  build:
+  lint:
     runs-on: ubuntu-latest
-
-    services:
-      postgres:
-        image: postgres:16-alpine
-        env:
-          POSTGRES_PASSWORD: dev
-          POSTGRES_DB: users
-        options: >-
-          --health-cmd pg_isready
-          --health-interval 2s
-          --health-retries 15
-        ports:
-          - 5432:5432
-
     steps:
       - uses: actions/checkout@v4
-
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
@@ -30,12 +25,51 @@ jobs:
         run: test -z "$(gofmt -l .)" || { gofmt -l .; exit 1; }
 
       - name: vet
-        run: go vet ./...
+        run: go vet ./... && go vet -tags=integration ./...
+
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
 
       - name: unit tests
         run: go test -race ./...
 
-      - name: integration tests
-        run: go test -tags=integration ./...
+  integration:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
         env:
-          TEST_DATABASE_URL: postgres://postgres:dev@localhost:5432/users?sslmode=disable
+          POSTGRES_PASSWORD: dev
+          POSTGRES_DB: users_test
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 2s
+          --health-retries 15
+        ports:
+          - 5432:5432
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      - name: integration tests
+        run: go test -p 1 -tags=integration ./...
+        env:
+          TEST_DATABASE_URL: postgres://postgres:dev@localhost:5432/users_test?sslmode=disable
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/build-push-action@v6
+        with:
+          push: false
+          tags: go-user:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
