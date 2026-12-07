@@ -5,72 +5,31 @@ package user_test
 import (
 	"context"
 	"errors"
-	"os"
 	"testing"
 
-	"github.com/abneribeiro/go-user/internal/database"
+	"github.com/abneribeiro/go-user/internal/database/dbtest"
 	"github.com/abneribeiro/go-user/internal/user"
 )
 
 func TestRepositoryDuplicateEmail(t *testing.T) {
-	dsn := os.Getenv("TEST_DATABASE_URL")
-	if dsn == "" {
-		t.Skip("TEST_DATABASE_URL not defined")
-	}
 	ctx := context.Background()
-
-	db, err := database.Open(ctx, dsn)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer db.Close()
-
-	// The migration code itself prepares the test database:
-	// so the migration path is exercised on every run.
-	if err := database.Migrate(ctx, db); err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() {
-		_, _ = db.ExecContext(ctx, "DELETE FROM users")
-	})
-
-	repo := user.NewPostgresRepository(db)
+	repo := user.NewPostgresRepository(dbtest.New(t))
 
 	first := user.User{Name: "John Doe", Email: "john@example.com"}
 	if err := repo.Create(ctx, &first); err != nil {
 		t.Fatal(err)
 	}
 
-	// Different name, same email in different casing: the unique index is
-	// on lower(email), so only the email is expected to collide.
+	// The unique index is on lower(email): only the casing differs.
 	second := user.User{Name: "Someone Else", Email: "JOHN@EXAMPLE.COM"}
-	err = repo.Create(ctx, &second)
-	if !errors.Is(err, user.ErrDuplicate) {
+	if err := repo.Create(ctx, &second); !errors.Is(err, user.ErrDuplicate) {
 		t.Fatalf("err = %v, wanted ErrDuplicate", err)
 	}
 }
 
 func TestRepositoryOptimisticLocking(t *testing.T) {
-	dsn := os.Getenv("TEST_DATABASE_URL")
-	if dsn == "" {
-		t.Skip("TEST_DATABASE_URL not defined")
-	}
 	ctx := context.Background()
-
-	db, err := database.Open(ctx, dsn)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer db.Close()
-
-	if err := database.Migrate(ctx, db); err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() {
-		_, _ = db.ExecContext(ctx, "DELETE FROM users")
-	})
-
-	repo := user.NewPostgresRepository(db)
+	repo := user.NewPostgresRepository(dbtest.New(t))
 
 	u := user.User{Name: "Abner", Email: "abner@example.com"}
 	if err := repo.Create(ctx, &u); err != nil {
@@ -80,9 +39,7 @@ func TestRepositoryOptimisticLocking(t *testing.T) {
 		t.Fatalf("version after create = %d, wanted 1", u.Version)
 	}
 
-	// Two readers hold the same version. The first write wins and bumps it.
 	stale := u
-
 	u.Name = "Abner Ribeiro"
 	if err := repo.Update(ctx, &u); err != nil {
 		t.Fatal(err)
@@ -91,18 +48,79 @@ func TestRepositoryOptimisticLocking(t *testing.T) {
 		t.Fatalf("version after update = %d, wanted 2", u.Version)
 	}
 
-	// The second write carries the stale version and must be rejected
-	// instead of silently overwriting the first one.
 	stale.Email = "other@example.com"
 	if err := repo.Update(ctx, &stale); !errors.Is(err, user.ErrConflict) {
 		t.Fatalf("err = %v, wanted ErrConflict", err)
 	}
 
-	// A stale version on a row that no longer exists is a 404, not a conflict.
 	if err := repo.Delete(ctx, u.ID); err != nil {
 		t.Fatal(err)
 	}
 	if err := repo.Update(ctx, &u); !errors.Is(err, user.ErrNotFound) {
 		t.Fatalf("err = %v, wanted ErrNotFound", err)
+	}
+}
+
+func TestRepositoryMissingUser(t *testing.T) {
+	ctx := context.Background()
+	repo := user.NewPostgresRepository(dbtest.New(t))
+
+	if _, err := repo.Get(ctx, 999); !errors.Is(err, user.ErrNotFound) {
+		t.Fatalf("Get: err = %v, wanted ErrNotFound", err)
+	}
+	if err := repo.Delete(ctx, 999); !errors.Is(err, user.ErrNotFound) {
+		t.Fatalf("Delete: err = %v, wanted ErrNotFound", err)
+	}
+}
+
+func TestRepositoryList(t *testing.T) {
+	ctx := context.Background()
+	db := dbtest.New(t)
+	repo := user.NewPostgresRepository(db)
+
+	seeded, err := user.Seed(ctx, db)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	items, total, err := repo.List(ctx, user.Filter{Limit: 2, Offset: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if total != seeded {
+		t.Fatalf("total = %d, wanted %d", total, seeded)
+	}
+	if len(items) != 2 || items[0].ID <= items[1].ID {
+		t.Fatalf("items = %+v, wanted two users newest first", items)
+	}
+
+	// Past the end the page is empty, but the total still describes the table.
+	items, total, err = repo.List(ctx, user.Filter{Limit: 10, Offset: 1000})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(items) != 0 || total != seeded {
+		t.Fatalf("past the end: %d items, total %d; wanted 0 items, total %d", len(items), total, seeded)
+	}
+}
+
+func TestSeedIsIdempotent(t *testing.T) {
+	ctx := context.Background()
+	db := dbtest.New(t)
+
+	first, err := user.Seed(ctx, db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if first == 0 {
+		t.Fatal("first seed inserted nothing")
+	}
+
+	second, err := user.Seed(ctx, db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if second != 0 {
+		t.Fatalf("second seed inserted %d users, wanted 0", second)
 	}
 }
