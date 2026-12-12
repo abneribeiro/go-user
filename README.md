@@ -52,9 +52,7 @@ make test-integration   # repository and full http flow against real postgres
 make lint               # gofmt and go vet
 ```
 
--   integration tests sit behind a build tag and skip themselves without `TEST_DATABASE_URL`
--   they truncate the `users` table, so point `TEST_DATABASE_URL` at `users_test`, never at the dev database. the init script only runs on a fresh volume: after `docker compose down -v`, or create it by hand
--   ci runs lint, the unit suite with `-race`, the integration suite against a postgres service and a cached docker build, as parallel jobs
+details on the integration database and ci are in [development](docs/development.md).
 
 ## **docs**
 

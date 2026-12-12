@@ -6,7 +6,7 @@ needs go 1.26 and docker.
 
 ```bash
 cp .env.example .env
-docker compose up -d db   # postgres on localhost:5433
+make db-up                # postgres on localhost:5433
 make run                  # api on localhost:8080
 make seed                 # ten sample users, safe to run twice
 ```
@@ -26,18 +26,24 @@ docker compose down -v                             # stop and drop the data
 -   go modules and the build cache live in buildkit cache mounts: a code change recompiles only what changed, a docs change rebuilds nothing
 -   the final image is `distroless/static:nonroot` with two static binaries, `/api` and `/seed`, at around 30mb
 
-## **testing**
+## **make targets**
 
-| command                 | what it runs                                         |
+| target                  | does                                                 |
 |-------------------------|------------------------------------------------------|
+| `make run`              | runs the api                                         |
+| `make seed`             | inserts the sample users                             |
+| `make build`            | static binary in `bin/api`                           |
 | `make test`             | unit tests, no external dependencies                 |
 | `make test-race`        | same, with the race detector                         |
 | `make test-integration` | repository and the full http flow against postgres   |
 | `make lint`             | `gofmt` and `go vet`, with and without the integration tag |
+| `make db-up`, `make db-down` | start the database, stop the compose stack      |
+
+## **testing**
 
 -   unit tests drive the handlers through the real mux, with an in-memory repository that keeps the same optimistic-locking rules as postgres
 -   integration tests sit behind the `integration` build tag and skip without `TEST_DATABASE_URL`
--   `dbtest.New` migrates and truncates the `users` table, so `TEST_DATABASE_URL` must point at `users_test`, never at the dev database
+-   `dbtest.New` migrates and truncates the `users` table, so `TEST_DATABASE_URL` must point at `users_test`, never at the dev database. the init script creates it only on a fresh volume: after `docker compose down -v`, or create it by hand
 -   packages share that database, so integration tests run with `-p 1`
 
 ## **ci**
@@ -46,19 +52,9 @@ github actions, on pushes to `main` and on pull requests. a newer push cancels t
 
 | job           | does                                                              |
 |---------------|-------------------------------------------------------------------|
-| `lint`        | `gofmt` and `go vet`                                              |
-| `test`        | unit tests with `-race`                                           |
-| `integration` | integration tests against a `postgres:16` service                 |
+| `lint`        | `make lint`                                                       |
+| `test`        | `make test-race`                                                  |
+| `integration` | `make test-integration` against a `postgres:16` service           |
 | `docker`      | builds the image with buildx, layers cached in the actions cache  |
 
 -   the jobs run in parallel; `setup-go` caches modules and build output keyed on `go.sum`
-
-## **make targets**
-
-| target             | does                                    |
-|--------------------|-----------------------------------------|
-| `run`              | runs the api                            |
-| `seed`             | inserts the sample users                |
-| `build`            | static binary in `bin/api`              |
-| `test`, `test-race`, `test-integration`, `lint` | see testing |
-| `db-up`, `db-down` | start or stop the compose stack         |
