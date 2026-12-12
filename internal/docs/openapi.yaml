@@ -130,7 +130,7 @@ paths:
         - name: If-Match
           in: header
           required: true
-          description: Strong ETag from GET. `*` and weak tags (`W/"1"`) are rejected with 400.
+          description: Strong ETag from GET, quoted. `*`, weak tags (`W/"1"`) and unquoted values are rejected with 400.
           schema: { type: string, example: '"1"' }
       requestBody:
         required: true

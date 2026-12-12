@@ -223,7 +223,10 @@ func parseIfMatch(r *http.Request) (int, error) {
 	if raw == "*" || strings.HasPrefix(raw, "W/") {
 		return 0, errBadIfMatch
 	}
-	v, err := strconv.Atoi(strings.Trim(raw, `"`))
+	if len(raw) < 2 || raw[0] != '"' || raw[len(raw)-1] != '"' {
+		return 0, errBadIfMatch
+	}
+	v, err := strconv.Atoi(raw[1 : len(raw)-1])
 	if err != nil || v < 1 {
 		return 0, errBadIfMatch
 	}

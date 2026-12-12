@@ -352,7 +352,7 @@ func TestUpdateRejectsMalformedIfMatch(t *testing.T) {
 	mux, _ := newTestServer(t)
 	seed(t, mux, "Abner", "abner@example.com")
 
-	for _, v := range []string{"*", `W/"1"`, "not-a-number", `"0"`, `""`} {
+	for _, v := range []string{"*", `W/"1"`, "not-a-number", `"0"`, `""`, "1", `"1`, `1"`} {
 		rec := do(t, mux, http.MethodPatch, "/v1/users/1", `{"name":"New"}`, "If-Match", v)
 		if rec.Code != http.StatusBadRequest {
 			t.Fatalf("If-Match %q: status = %d, wanted 400", v, rec.Code)
