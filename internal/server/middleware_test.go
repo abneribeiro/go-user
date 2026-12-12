@@ -11,21 +11,27 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/abneribeiro/go-user/internal/problem"
 )
 
 func discardLogger() *slog.Logger {
 	return slog.New(slog.NewTextHandler(io.Discard, nil))
 }
 
+// chain wraps h in the middlewares that install the shared responseWriter.
+func chain(h http.Handler) http.Handler {
+	return recoverPanic(discardLogger())(requestLogger(discardLogger())(h))
+}
+
 func TestWrapperKeepsFlusher(t *testing.T) {
 	var sawFlusher, sawHijacker, controllerWorks bool
 
-	h := recoverPanic(discardLogger())(requestLogger(discardLogger())(
-		http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			_, sawFlusher = w.(http.Flusher)
-			_, sawHijacker = w.(http.Hijacker)
-			controllerWorks = http.NewResponseController(w).Flush() == nil
-		})))
+	h := chain(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, sawFlusher = w.(http.Flusher)
+		_, sawHijacker = w.(http.Hijacker)
+		controllerWorks = http.NewResponseController(w).Flush() == nil
+	}))
 
 	h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/", nil))
 
@@ -43,10 +49,9 @@ func TestWrapperKeepsFlusher(t *testing.T) {
 func TestWrapperIsInstalledOnce(t *testing.T) {
 	var inner http.ResponseWriter
 
-	h := recoverPanic(discardLogger())(requestLogger(discardLogger())(
-		http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			inner = w
-		})))
+	h := chain(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		inner = w
+	}))
 
 	h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/", nil))
 
@@ -264,24 +269,17 @@ func TestResponseWriterCountsBytes(t *testing.T) {
 }
 
 func TestTimeoutHandlerCutsSlowHandlers(t *testing.T) {
-	var logged int
-
 	stuck := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		<-r.Context().Done()
 	})
-
-	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
-	var h http.Handler = http.TimeoutHandler(stuck, 10*time.Millisecond,
-		`{"type":"about:blank","title":"Service Unavailable","status":503}`)
-	h = requestLogger(logger)(h)
-	h = recoverPanic(logger)(h)
+	h := chain(http.TimeoutHandler(stuck, 10*time.Millisecond,
+		problem.Body(http.StatusServiceUnavailable, "")))
 
 	probe := &responseWriter{ResponseWriter: httptest.NewRecorder(), status: http.StatusOK}
 	h.ServeHTTP(probe, httptest.NewRequest(http.MethodGet, "/v1/users", nil))
-	logged = probe.status
 
-	if logged != http.StatusServiceUnavailable {
-		t.Fatalf("status = %d, wanted 503", logged)
+	if probe.status != http.StatusServiceUnavailable {
+		t.Fatalf("status = %d, wanted 503", probe.status)
 	}
 	if !strings.Contains(probe.ResponseWriter.(*httptest.ResponseRecorder).Body.String(), "about:blank") {
 		t.Fatal("timeout body was not written")

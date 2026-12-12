@@ -17,9 +17,6 @@ type Deps struct {
 	DB  *sql.DB
 }
 
-const timeoutBody = `{"type":"about:blank","title":"Service Unavailable","status":503,` +
-	`"detail":"the request took too long"}`
-
 func New(d Deps) http.Handler {
 	mux := http.NewServeMux()
 
@@ -38,10 +35,9 @@ func New(d Deps) http.Handler {
 	docs.Register(mux)
 	user.NewHandler(user.NewPostgresRepository(d.DB), d.Log).RegisterRoutes(mux)
 
-	var h http.Handler = mux
-	// TimeoutHandler buffers responses, so it is unsuitable for streaming. Its
-	// 503 body is JSON but goes out as text/plain: it cannot set a Content-Type.
-	h = http.TimeoutHandler(h, d.Cfg.HandlerTimeout, timeoutBody)
+	// TimeoutHandler buffers responses and sends its body as text/plain.
+	var h http.Handler = http.TimeoutHandler(mux, d.Cfg.HandlerTimeout,
+		problem.Body(http.StatusServiceUnavailable, "the request took too long"))
 	h = requireJSON(h)
 	h = maxBytes(d.Cfg.MaxBodyBytes)(h)
 	h = secureHeaders(h)

@@ -6,26 +6,27 @@ import (
 	"net/http"
 )
 
-type Problem struct {
+type problem struct {
 	Type   string `json:"type"`
 	Title  string `json:"title"`
 	Status int    `json:"status"`
 	Detail string `json:"detail,omitempty"`
 }
 
-func Write(w http.ResponseWriter, status int, detail string) {
-	buf, err := json.Marshal(Problem{
+// Body returns the problem+json document for status and detail.
+func Body(status int, detail string) string {
+	// Marshalling a struct of strings and an int cannot fail.
+	buf, _ := json.Marshal(problem{
 		Type:   "about:blank",
 		Title:  http.StatusText(status),
 		Status: status,
 		Detail: detail,
 	})
-	if err != nil {
-		http.Error(w, "internal server error", http.StatusInternalServerError)
-		return
-	}
+	return string(buf)
+}
 
+func Write(w http.ResponseWriter, status int, detail string) {
 	w.Header().Set("Content-Type", "application/problem+json")
 	w.WriteHeader(status)
-	_, _ = w.Write(buf)
+	_, _ = w.Write([]byte(Body(status, detail)))
 }
