@@ -34,15 +34,11 @@ func run() error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	db, err := database.Open(ctx, cfg.DatabaseURL)
+	db, err := database.Connect(ctx, cfg.DatabaseURL)
 	if err != nil {
 		return err
 	}
 	defer db.Close()
-
-	if err := database.Migrate(ctx, db); err != nil {
-		return err
-	}
 
 	srv := &http.Server{
 		Addr:         ":" + cfg.Port,

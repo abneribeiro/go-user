@@ -21,11 +21,8 @@ func New(t *testing.T) *sql.DB {
 	}
 
 	ctx := context.Background()
-	db, err := database.Open(ctx, dsn)
+	db, err := database.Connect(ctx, dsn)
 	if err != nil {
-		t.Fatal(err)
-	}
-	if err := database.Migrate(ctx, db); err != nil {
 		t.Fatal(err)
 	}
 
