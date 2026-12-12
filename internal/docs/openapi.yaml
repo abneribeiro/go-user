@@ -264,7 +264,7 @@ components:
       type: object
       required: [type, title, status]
       properties:
-        type: { type: string, example: about:blank }
+        type: { type: string, example: "about:blank" }
         title: { type: string, example: Not Found }
         status: { type: integer, example: 404 }
         detail: { type: string, example: user not found }
