@@ -1,6 +1,7 @@
 package config
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"strconv"
@@ -19,41 +20,30 @@ type Config struct {
 }
 
 func Load() (Config, error) {
-	var err error
+	var errs []error
 	cfg := Config{
-		Env:         str("APP_ENV", "development"),
-		Port:        str("PORT", "8080"),
-		DatabaseURL: str("DATABASE_URL", ""),
-	}
-
-	// A malformed value is an error, never a silent fallback to the default.
-	if cfg.ReadTimeout, err = dur("READ_TIMEOUT", 5*time.Second); err != nil {
-		return Config{}, err
-	}
-	if cfg.WriteTimeout, err = dur("WRITE_TIMEOUT", 10*time.Second); err != nil {
-		return Config{}, err
-	}
-	if cfg.HandlerTimeout, err = dur("HANDLER_TIMEOUT", 5*time.Second); err != nil {
-		return Config{}, err
-	}
-	if cfg.ShutdownTimeout, err = dur("SHUTDOWN_TIMEOUT", 15*time.Second); err != nil {
-		return Config{}, err
-	}
-	if cfg.MaxBodyBytes, err = num("MAX_BODY_BYTES", 1<<20); err != nil {
-		return Config{}, err
-	}
-
-	if cfg.DatabaseURL == "" {
-		return Config{}, fmt.Errorf("config: DATABASE_URL is required")
+		Env:             str("APP_ENV", "development"),
+		Port:            str("PORT", "8080"),
+		DatabaseURL:     str("DATABASE_URL", ""),
+		ReadTimeout:     positive(&errs, "READ_TIMEOUT", 5*time.Second, time.ParseDuration),
+		WriteTimeout:    positive(&errs, "WRITE_TIMEOUT", 10*time.Second, time.ParseDuration),
+		HandlerTimeout:  positive(&errs, "HANDLER_TIMEOUT", 5*time.Second, time.ParseDuration),
+		ShutdownTimeout: positive(&errs, "SHUTDOWN_TIMEOUT", 15*time.Second, time.ParseDuration),
+		MaxBodyBytes:    positive(&errs, "MAX_BODY_BYTES", int64(1<<20), parseInt),
 	}
 
 	// The handler timeout must fire first, or the 503 never reaches the client.
-	if cfg.HandlerTimeout >= cfg.WriteTimeout {
-		return Config{}, fmt.Errorf(
-			"config: HANDLER_TIMEOUT (%s) must be shorter than WRITE_TIMEOUT (%s)",
-			cfg.HandlerTimeout, cfg.WriteTimeout)
+	if len(errs) == 0 && cfg.HandlerTimeout >= cfg.WriteTimeout {
+		errs = append(errs, fmt.Errorf("config: HANDLER_TIMEOUT (%s) must be shorter than WRITE_TIMEOUT (%s)",
+			cfg.HandlerTimeout, cfg.WriteTimeout))
+	}
+	if cfg.DatabaseURL == "" {
+		errs = append(errs, errors.New("config: DATABASE_URL is required"))
 	}
 
+	if err := errors.Join(errs...); err != nil {
+		return Config{}, err
+	}
 	return cfg, nil
 }
 
@@ -61,32 +51,20 @@ func str(key, def string) string {
 	if v := os.Getenv(key); v != "" {
 		return v
 	}
-
 	return def
 }
 
-func num(key string, def int64) (int64, error) {
+func positive[T int64 | time.Duration](errs *[]error, key string, def T, parse func(string) (T, error)) T {
 	raw := os.Getenv(key)
 	if raw == "" {
-		return def, nil
+		return def
 	}
-
-	v, err := strconv.ParseInt(raw, 10, 64)
-	if err != nil || v < 1 {
-		return 0, fmt.Errorf("config: %s must be a positive integer, got %q", key, raw)
+	v, err := parse(raw)
+	if err != nil || v <= 0 {
+		*errs = append(*errs, fmt.Errorf("config: %s must be positive, got %q", key, raw))
+		return def
 	}
-	return v, nil
+	return v
 }
 
-func dur(key string, def time.Duration) (time.Duration, error) {
-	raw := os.Getenv(key)
-	if raw == "" {
-		return def, nil
-	}
-
-	d, err := time.ParseDuration(raw)
-	if err != nil || d <= 0 {
-		return 0, fmt.Errorf("config: %s must be a positive duration, got %q", key, raw)
-	}
-	return d, nil
-}
+func parseInt(s string) (int64, error) { return strconv.ParseInt(s, 10, 64) }

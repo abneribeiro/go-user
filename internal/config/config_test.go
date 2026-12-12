@@ -23,7 +23,7 @@ func withDB(kv ...string) map[string]string {
 }
 
 func TestLoadDefaults(t *testing.T) {
-	setEnv(t, map[string]string{"DATABASE_URL": "postgres://x"})
+	setEnv(t, withDB())
 
 	cfg, err := Load()
 	if err != nil {
@@ -45,12 +45,7 @@ func TestLoadDefaults(t *testing.T) {
 }
 
 func TestLoadOverrides(t *testing.T) {
-	setEnv(t, map[string]string{
-		"DATABASE_URL":    "postgres://x",
-		"PORT":            "9000",
-		"HANDLER_TIMEOUT": "2s",
-		"MAX_BODY_BYTES":  "512",
-	})
+	setEnv(t, withDB("PORT", "9000", "HANDLER_TIMEOUT", "2s", "MAX_BODY_BYTES", "512"))
 
 	cfg, err := Load()
 	if err != nil {
@@ -85,5 +80,16 @@ func TestLoadRejectsBadValues(t *testing.T) {
 				t.Fatalf("err = %v, wanted it to mention %s", err, c.wantErr)
 			}
 		})
+	}
+}
+
+func TestLoadReportsEveryBadValue(t *testing.T) {
+	setEnv(t, map[string]string{"READ_TIMEOUT": "fast", "MAX_BODY_BYTES": "-1"})
+
+	_, err := Load()
+	for _, key := range []string{"READ_TIMEOUT", "MAX_BODY_BYTES", "DATABASE_URL"} {
+		if err == nil || !strings.Contains(err.Error(), key) {
+			t.Errorf("err = %v, wanted it to mention %s", err, key)
+		}
 	}
 }
