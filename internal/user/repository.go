@@ -90,8 +90,8 @@ func (r *Postgres) Update(ctx context.Context, u *User) error {
 
 	err := r.db.QueryRowContext(ctx, q, u.ID, u.Name, u.Email, u.Version).Scan(fields(u)...)
 	if errors.Is(err, sql.ErrNoRows) {
-		if _, getErr := r.Get(ctx, u.ID); errors.Is(getErr, ErrNotFound) {
-			return ErrNotFound
+		if _, err := r.Get(ctx, u.ID); err != nil {
+			return err
 		}
 		return ErrConflict
 	}
