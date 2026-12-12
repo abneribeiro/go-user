@@ -32,23 +32,20 @@ func NewPostgresRepository(db *sql.DB) *Postgres {
 
 const columns = `id, name, email, version, created_at, updated_at`
 
-type scanner interface {
-	Scan(dest ...any) error
-}
-
-func scanUser(s scanner, u *User) error {
-	return s.Scan(&u.ID, &u.Name, &u.Email, &u.Version, &u.CreatedAt, &u.UpdatedAt)
+// fields returns scan destinations in the order of columns.
+func fields(u *User) []any {
+	return []any{&u.ID, &u.Name, &u.Email, &u.Version, &u.CreatedAt, &u.UpdatedAt}
 }
 
 func (r *Postgres) Create(ctx context.Context, u *User) error {
 	const q = `INSERT INTO users (name, email) VALUES ($1, $2) RETURNING ` + columns
-	return translate(scanUser(r.db.QueryRowContext(ctx, q, u.Name, u.Email), u))
+	return translate(r.db.QueryRowContext(ctx, q, u.Name, u.Email).Scan(fields(u)...))
 }
 
 func (r *Postgres) Get(ctx context.Context, id int64) (User, error) {
 	const q = `SELECT ` + columns + ` FROM users WHERE id = $1`
 	var u User
-	err := scanUser(r.db.QueryRowContext(ctx, q, id), &u)
+	err := r.db.QueryRowContext(ctx, q, id).Scan(fields(&u)...)
 	return u, translate(err)
 }
 
@@ -66,7 +63,7 @@ func (r *Postgres) List(ctx context.Context, f Filter) ([]User, int, error) {
 	var total int
 	for rows.Next() {
 		var u User
-		if err := rows.Scan(&total, &u.ID, &u.Name, &u.Email, &u.Version, &u.CreatedAt, &u.UpdatedAt); err != nil {
+		if err := rows.Scan(append([]any{&total}, fields(&u)...)...); err != nil {
 			return nil, 0, err
 		}
 		users = append(users, u)
@@ -91,7 +88,7 @@ func (r *Postgres) Update(ctx context.Context, u *User) error {
 	           WHERE id = $1 AND version = $4
 	           RETURNING ` + columns
 
-	err := scanUser(r.db.QueryRowContext(ctx, q, u.ID, u.Name, u.Email, u.Version), u)
+	err := r.db.QueryRowContext(ctx, q, u.ID, u.Name, u.Email, u.Version).Scan(fields(u)...)
 	if errors.Is(err, sql.ErrNoRows) {
 		if _, getErr := r.Get(ctx, u.ID); errors.Is(getErr, ErrNotFound) {
 			return ErrNotFound

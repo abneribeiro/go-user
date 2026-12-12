@@ -34,7 +34,7 @@ func (h *Handler) create(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := in.Validate(); err != nil {
-		problem.Write(w, http.StatusUnprocessableEntity, err.Error())
+		h.fail(w, r, err)
 		return
 	}
 
@@ -95,8 +95,7 @@ func (h *Handler) update(w http.ResponseWriter, r *http.Request) {
 	want, err := parseIfMatch(r)
 	switch {
 	case errors.Is(err, errNoIfMatch):
-		problem.Write(w, http.StatusPreconditionRequired,
-			"If-Match is required: send the ETag returned by GET /v1/users/{id}")
+		problem.Write(w, http.StatusPreconditionRequired, err.Error())
 		return
 	case err != nil:
 		problem.Write(w, http.StatusBadRequest, err.Error())
@@ -119,7 +118,7 @@ func (h *Handler) update(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := in.Apply(&u); err != nil {
-		problem.Write(w, http.StatusUnprocessableEntity, err.Error())
+		h.fail(w, r, err)
 		return
 	}
 	// The repository re-checks u.Version: the row may have changed since Get.
@@ -156,7 +155,7 @@ func (h *Handler) fail(w http.ResponseWriter, r *http.Request, err error) {
 	case errors.Is(err, ErrConstraint):
 		h.log.ErrorContext(r.Context(), "constraint violation", slog.Any("error", err))
 		problem.Write(w, http.StatusUnprocessableEntity, ErrConstraint.Error())
-	case errors.Is(err, ErrInvalid), errors.Is(err, ErrInvalidEmail):
+	case errors.Is(err, ErrInvalid):
 		problem.Write(w, http.StatusUnprocessableEntity, err.Error())
 	default:
 		h.log.ErrorContext(r.Context(), "unhandled error", slog.Any("error", err))
@@ -209,7 +208,7 @@ func writeDecodeErr(w http.ResponseWriter, err error) {
 }
 
 var (
-	errNoIfMatch  = errors.New("If-Match is required")
+	errNoIfMatch  = errors.New("If-Match is required: send the ETag returned by GET /v1/users/{id}")
 	errBadIfMatch = errors.New(`If-Match must be a strong ETag like "3"`)
 )
 

@@ -9,10 +9,9 @@ import (
 )
 
 var (
-	ErrNotFound     = errors.New("user not found")
-	ErrInvalid      = errors.New("invalid user")
-	ErrInvalidEmail = errors.New("invalid email")
-	ErrDuplicate    = errors.New("user already exists")
+	ErrNotFound  = errors.New("user not found")
+	ErrInvalid   = errors.New("invalid user")
+	ErrDuplicate = errors.New("user already exists")
 	// ErrConflict means the stored version no longer matches the one the client read.
 	ErrConflict = errors.New("version conflict")
 	// ErrConstraint keeps a generic message: the constraint name belongs in the log.
@@ -67,7 +66,7 @@ func validate(name, email string) error {
 	// mail.ParseAddress accepts "Victim <attacker@evil.com>"; only a bare address is allowed.
 	addr, err := mail.ParseAddress(email)
 	if err != nil || addr.Name != "" || addr.Address != email {
-		return fmt.Errorf("%w: expected a plain address like name@example.com", ErrInvalidEmail)
+		return fmt.Errorf("%w: expected a plain address like name@example.com", ErrInvalid)
 	}
 	return nil
 }

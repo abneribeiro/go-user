@@ -45,7 +45,7 @@ then `http.ServeMux` routes by method and path, with no router dependency.
 | `ErrNotFound`   | `404`  |
 | `ErrDuplicate`  | `409`  |
 | `ErrConflict`   | `412`  |
-| `ErrInvalid`, `ErrInvalidEmail`, `ErrConstraint` | `422` |
+| `ErrInvalid`, `ErrConstraint` | `422` |
 | anything else   | `500`, logged with the request id; the client gets a generic body |
 
 ## **persistence**
