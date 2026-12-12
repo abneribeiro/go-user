@@ -31,11 +31,9 @@ func (h handler) Handle(ctx context.Context, r slog.Record) error {
 }
 
 func New(env string) *slog.Logger {
-	opts := &slog.HandlerOptions{Level: slog.LevelInfo}
-
-	var base slog.Handler = slog.NewTextHandler(os.Stdout, opts)
+	var base slog.Handler = slog.NewTextHandler(os.Stdout, nil)
 	if env == "production" {
-		base = slog.NewJSONHandler(os.Stdout, opts)
+		base = slog.NewJSONHandler(os.Stdout, nil)
 	}
 	return slog.New(handler{Handler: base})
 }

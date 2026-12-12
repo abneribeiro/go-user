@@ -55,7 +55,6 @@ func (w *responseWriter) Flush() {
 func (w *responseWriter) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	conn, buf, err := http.NewResponseController(w.ResponseWriter).Hijack()
 	if err == nil {
-		// The connection belongs to the caller now; nothing may write a status to it.
 		w.wroteHeader = true
 	}
 	return conn, buf, err
@@ -137,7 +136,6 @@ func recoverPanic(log *slog.Logger) func(http.Handler) http.Handler {
 					slog.Any("value", v),
 					slog.String("stack", string(debug.Stack())))
 
-				// The status is already on the wire; nothing useful can be written.
 				if rw.wroteHeader {
 					return
 				}
