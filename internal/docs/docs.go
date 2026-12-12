@@ -9,6 +9,8 @@ import (
 //go:embed openapi.yaml
 var spec []byte
 
+// CDN assets are pinned with SRI. On upgrade, recompute the hash:
+// curl -fsS <url> | openssl dgst -sha384 -binary | openssl base64 -A
 const scalarPage = `<!doctype html>
 <html>
 <head>
@@ -18,7 +20,9 @@ const scalarPage = `<!doctype html>
 </head>
 <body>
   <script id="api-reference" data-url="/openapi.yaml"></script>
-  <script src="https://cdn.jsdelivr.net/npm/@scalar/api-reference@1"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@scalar/api-reference@1.88.0/dist/browser/standalone.js"
+    integrity="sha384-EqxZbpc6fWzLoOtNJjm24j61zNQ6Rx5036TDFn84mI+ScgpUOYBghjuYMGddOviy"
+    crossorigin="anonymous"></script>
 </body>
 </html>`
 
@@ -28,11 +32,15 @@ const swaggerPage = `<!doctype html>
   <title>go-user API</title>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/swagger-ui-dist@5/swagger-ui.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/swagger-ui-dist@5.36.0/swagger-ui.css"
+    integrity="sha384-z/AtSaOHGn5MJ5auAHXUypohywlIWLBZo1jeGmhdpVIbCnFhxAH92cwdV41oyINc"
+    crossorigin="anonymous">
 </head>
 <body>
   <div id="swagger-ui"></div>
-  <script src="https://cdn.jsdelivr.net/npm/swagger-ui-dist@5/swagger-ui-bundle.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/swagger-ui-dist@5.36.0/swagger-ui-bundle.js"
+    integrity="sha384-fUpRgC19yPykTqzdrUbdAg8NTiu16NEKf9U12J+IJWCg8/1mEI8f2+PEIz60Wyd+"
+    crossorigin="anonymous"></script>
   <script>SwaggerUIBundle({ url: "/openapi.yaml", dom_id: "#swagger-ui" });</script>
 </body>
 </html>`
