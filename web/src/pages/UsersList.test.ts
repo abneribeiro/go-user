@@ -247,6 +247,32 @@ describe("UsersList", () => {
     await waitFor(() => expect(dialog).toHaveAttribute("open"));
   });
 
+  it("leaves the next user's dialog alone when an earlier delete lands", async () => {
+    const user = userEvent.setup();
+    let finish!: (r: Response) => void;
+    mockFetch({
+      "GET /v1/users": listFrom({ users: makeUsers(3) }),
+      "DELETE /v1/users/3": () => new Promise<Response>((resolve) => (finish = resolve)),
+    });
+    renderApp("/");
+
+    await user.click(await screen.findByRole("button", { name: "Delete Ana Souza" }));
+    const dialog = document.querySelector("dialog")!;
+    await user.click(within(dialog).getByRole("button", { name: "Delete user" }));
+    await waitFor(() => expect(finish).toBeDefined());
+    dialog.close();
+    await waitFor(() => expect(dialog).not.toHaveAttribute("open"));
+
+    await user.click(screen.getByRole("button", { name: "Delete User 1" }));
+    await waitFor(() => expect(dialog).toHaveAttribute("open"));
+    expect(within(dialog).getByRole("button", { name: "Delete user" })).not.toHaveAttribute("aria-busy");
+
+    finish(new Response(null, { status: 204 }));
+    expect(await screen.findByText("User deleted")).toBeInTheDocument();
+    expect(dialog).toHaveAttribute("open");
+    expect(dialog).toHaveTextContent("User 1");
+  });
+
   it("tells the user when it was already deleted", async () => {
     const user = userEvent.setup();
     const db = { users: makeUsers(3) };

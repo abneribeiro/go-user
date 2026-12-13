@@ -20,19 +20,21 @@
 
   // A delete the browser closed the dialog on can fail later: its error
   // belongs to that user, not to the next one this dialog opens for.
-  const error = $derived(remove.variables === user?.id && !isApiError(remove.error, 404) ? remove.error : null);
+  const mine = $derived(remove.variables === user?.id);
+  const error = $derived(mine && !isApiError(remove.error, 404) ? remove.error : null);
 
   function confirm() {
     if (!user) return;
-    remove.mutate(user.id, {
-      onSuccess: () => {
-        toast("User deleted");
-        ondeleted();
-      },
+    const id = user.id;
+    // The dialog may show another user by the time this one is gone.
+    const done = (text: string) => {
+      toast(text);
+      if (user?.id === id) ondeleted();
+    };
+    remove.mutate(id, {
+      onSuccess: () => done("User deleted"),
       onError: (err) => {
-        if (!isApiError(err, 404)) return;
-        toast("This user was already deleted");
-        ondeleted();
+        if (isApiError(err, 404)) done("This user was already deleted");
       },
     });
   }
@@ -44,7 +46,7 @@
   }
 </script>
 
-<ConfirmDialog {open} title="Delete user?" confirmLabel="Delete user" pending={remove.isPending} onconfirm={confirm} oncancel={cancel}>
+<ConfirmDialog {open} title="Delete user?" confirmLabel="Delete user" pending={mine && remove.isPending} onconfirm={confirm} oncancel={cancel}>
   {#if user}
     <p>
       <strong class="wrap-anywhere">{user.name}</strong> (<span class="wrap-anywhere">{user.email}</span>) will be removed.
