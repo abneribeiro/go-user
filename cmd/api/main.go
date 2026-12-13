@@ -61,6 +61,8 @@ func run() error {
 	case err := <-errCh:
 		return err
 	case <-ctx.Done():
+		// Back to the default handling, so a second signal ends the drain.
+		stop()
 		lg.Info("shutting down")
 	}
 
