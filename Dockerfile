@@ -22,7 +22,9 @@ RUN --mount=type=cache,target=/go/pkg/mod \
 
 # A read-only bind mount of the context cannot take the build output, so the
 # source is copied and the dist from the web stage is laid over it.
-COPY . .
+COPY go.mod go.sum ./
+COPY cmd/ cmd/
+COPY internal/ internal/
 COPY --from=web /src/internal/web/dist internal/web/dist
 
 ARG TARGETOS TARGETARCH
