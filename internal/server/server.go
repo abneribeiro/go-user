@@ -9,6 +9,7 @@ import (
 	"github.com/abneribeiro/go-user/internal/docs"
 	"github.com/abneribeiro/go-user/internal/problem"
 	"github.com/abneribeiro/go-user/internal/user"
+	"github.com/abneribeiro/go-user/internal/web"
 )
 
 type Deps struct {
@@ -34,6 +35,9 @@ func New(d Deps) http.Handler {
 
 	docs.Register(mux)
 	user.NewHandler(user.NewPostgresRepository(d.DB), d.Log).RegisterRoutes(mux)
+	// Last, and only as a convenience: GET / is the least specific pattern, so
+	// the order of registration does not change which handler wins.
+	web.Register(mux)
 
 	// TimeoutHandler buffers responses and sends its body as text/plain.
 	var h http.Handler = http.TimeoutHandler(mux, d.Cfg.HandlerTimeout,

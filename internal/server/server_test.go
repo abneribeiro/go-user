@@ -89,8 +89,47 @@ func TestUserRoutesRequireJSON(t *testing.T) {
 	}
 }
 
-func TestUnknownRouteIs404(t *testing.T) {
-	if rec := get(t, newTestHandler(t), "/nope"); rec.Code != http.StatusNotFound {
+func TestUnknownAPIRouteIsProblem(t *testing.T) {
+	rec := get(t, newTestHandler(t), "/v1/nope")
+
+	if rec.Code != http.StatusNotFound {
 		t.Fatalf("status = %d, wanted 404", rec.Code)
+	}
+	if ct := rec.Header().Get("Content-Type"); ct != "application/problem+json" {
+		t.Fatalf("Content-Type = %q, wanted application/problem+json", ct)
+	}
+}
+
+func TestAPIWrongMethodIs405(t *testing.T) {
+	req := httptest.NewRequest(http.MethodPut, "/v1/users/1", strings.NewReader(`{}`))
+	req.Header.Set("Content-Type", "application/json")
+	rec := httptest.NewRecorder()
+	newTestHandler(t).ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusMethodNotAllowed {
+		t.Fatalf("status = %d, wanted 405", rec.Code)
+	}
+	if allow := rec.Header().Get("Allow"); !strings.Contains(allow, "PATCH") {
+		t.Fatalf("Allow = %q, wanted PATCH listed", allow)
+	}
+}
+
+// The frontend owns every other GET path, built or not.
+func TestFrontendServesAppRoutes(t *testing.T) {
+	h := newTestHandler(t)
+
+	for _, path := range []string{"/", "/users/42"} {
+		t.Run(path, func(t *testing.T) {
+			rec := get(t, h, path)
+			if rec.Code != http.StatusOK {
+				t.Fatalf("status = %d, wanted 200", rec.Code)
+			}
+			if ct := rec.Header().Get("Content-Type"); !strings.HasPrefix(ct, "text/html") {
+				t.Fatalf("Content-Type = %q, wanted text/html", ct)
+			}
+			if rec.Header().Get("Content-Security-Policy") == "" {
+				t.Error("Content-Security-Policy missing")
+			}
+		})
 	}
 }

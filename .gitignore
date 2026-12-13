@@ -3,3 +3,7 @@
 *.exe
 *.out
 coverage.*
+
+# frontend build output, embedded by internal/web
+/internal/web/dist/*
+!/internal/web/dist/.gitkeep
