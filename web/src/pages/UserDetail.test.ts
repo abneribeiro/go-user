@@ -109,6 +109,20 @@ describe("user detail", () => {
     expect(sent("PATCH", "/v1/users/1")).toHaveLength(1);
   });
 
+  it("follows the server again once the draft is typed back", async () => {
+    let current = ana;
+    mockFetch({ "GET /v1/users/1": () => versioned(current) });
+    const { client } = renderApp("/users/1");
+    await loaded();
+    const user = userEvent.setup();
+
+    await user.type(screen.getByLabelText("Name"), "x{Backspace}");
+    current = { ...ana, name: "Ana Souza", version: 4 };
+    await client.invalidateQueries();
+
+    await waitFor(() => expect(screen.getByLabelText("Name")).toHaveValue("Ana Souza"));
+  });
+
   it("discards the draft and keeps focus in the form", async () => {
     mockFetch({ "GET /v1/users/1": () => versioned(ana) });
     renderApp("/users/1");

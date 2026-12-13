@@ -168,7 +168,11 @@
     <h2 id={editTitleId} bind:this={editHeading} tabindex="-1">Edit</h2>
     <UserForm
       value={draft}
-      onchange={(next) => (edit = { base, draft: next })}
+      onchange={(next) => {
+        // Typed back to the stored text, it is no draft: refetches reach the form again.
+        const same = next.name === base.data.name && next.email === base.data.email;
+        edit = same ? null : { base, draft: next };
+      }}
       onsubmit={() => {
         if (dirty) save(user.id, changes, base);
       }}
