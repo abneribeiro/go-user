@@ -11,6 +11,9 @@ info:
     Every response carries an `X-Request-ID` header; a safe client-supplied value
     (up to 64 of `A-Za-z0-9-_.`) is echoed back. A request that runs past
     `HANDLER_TIMEOUT` gets a 503 whose JSON body is served as `text/plain`.
+
+    A method a listed path does not take is a 405 with the allowed methods in
+    `Allow`, and a path under `/v1` that matches no operation is a 404.
   license:
     name: MIT
     identifier: MIT
