@@ -22,7 +22,7 @@ the light and dark values live in the file; this is what each role is for.
 | `--danger`      | delete, errors                        |
 | `--warn-bg`     | the conflict panel                    |
 
-- type: **Instrument Sans Variable** (bundled with `@fontsource-variable`, no cdn: the api serves `default-src 'self'`). one family. scale 13 / 15 / 18 / 24 / 32. body 15px / 1.5. ids, versions and counts use `font-variant-numeric: tabular-nums`, not a monospace face.
+- type: **Instrument Sans Variable** (bundled with `@fontsource-variable`, no cdn: the api serves `default-src 'self'`). one family. scale 13 / 15 / 18 / 24. body 15px / 1.5. ids, versions and counts use `font-variant-numeric: tabular-nums`, not a monospace face.
 - spacing: 4px base (4, 8, 12, 16, 24, 32, 48). radius: 6px on controls, 10px on the dialog, nothing on the table.
 - elevation: only the dialog and toasts get a shadow. no cards with shadows; sections are separated by space and one hairline.
 
@@ -49,7 +49,7 @@ the light and dark values live in the file; this is what each role is for.
 - dialog: 180ms opacity + `scale(0.97 → 1)`, centered origin. toasts: 240ms slide from bottom.
 - no hover animation on rows (seen dozens of times a day): background colour change only, no transition.
 - `--ease-out: cubic-bezier(0.23, 1, 0.32, 1)`. never `ease-in`, never `transition: all`.
-- `prefers-reduced-motion: reduce` keeps only opacity and colour transitions, and stops every keyframe animation.
+- `prefers-reduced-motion: reduce` keeps only opacity and colour transitions, and stops every keyframe animation but the pending spinner, which fades in and out instead of turning.
 
 ## copy
 
@@ -60,4 +60,4 @@ the light and dark values live in the file; this is what each role is for.
 
 ## quality floor
 
-visible `:focus-visible` ring (2px accent, 2px offset), every input has a `<label>`, errors linked with `aria-describedby`, toasts in an `aria-live="polite"` region, dialog traps focus and closes on escape (native `<dialog>`), works from 360px up, both colour schemes via `prefers-color-scheme`.
+visible `:focus-visible` ring (2px accent, 2px offset), every input has a `<label>`, errors linked with `aria-describedby`, toasts in an `aria-live="polite"` region, a pending button or one with nothing to do is `aria-disabled`, not `disabled`, so it keeps focus, dialog traps focus and closes on escape (native `<dialog>`), works from 360px up, both colour schemes via `prefers-color-scheme`.

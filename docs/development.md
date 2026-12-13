@@ -20,7 +20,7 @@ needs node 22. the source is in `web/`, a vite and svelte 5 app; the `web-*` [ma
 
 -   `make run` must be up for `make web-dev`: vite proxies `/v1`, `/healthz`, `/readyz`, `/docs`, `/swagger` and `/openapi.yaml`, so the browser sees one origin, as it does in production
 -   `internal/web/dist` is gitignored except for `.gitkeep`, which `go:embed` needs to compile on a clean checkout
--   `make web-e2e` starts vite and fakes the api in the browser (`web/e2e/fake-api.ts`, same contract: etags, `412`, `409`), so it needs no database. `make build && ./bin/api`, then `E2E_BASE_URL=http://localhost:$PORT make web-e2e` runs the same flows against postgres, the embedded build and its csp. playwright needs a browser once: `npx --prefix web playwright install chromium --only-shell`
+-   `make web-e2e` starts vite and fakes the api in the browser (`web/e2e/fake-api.ts`, same contract: etags, `412`, `409`), so it needs no database. `make build && ./bin/api`, then `E2E_BASE_URL=http://localhost:$PORT make web-e2e` runs the same flows against postgres, the embedded build, its csp and the go fallback. playwright needs a browser once: `npx --prefix web playwright install chromium --only-shell`
 -   `make test` and `make lint` are go-only and need no node
 -   `web/go.mod` declares an empty module on purpose: it keeps `go test ./...` and `go vet ./...` out of `web/node_modules`, where some npm packages ship `.go` files
 
