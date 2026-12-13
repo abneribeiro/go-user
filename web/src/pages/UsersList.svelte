@@ -1,21 +1,9 @@
 <script lang="ts" module>
-  import { MAX_LIMIT } from "../api/types";
   import { formatCount } from "../lib/format";
 
   const PAGE_SIZES = [10, 20, 50, 100];
   const SKELETON_ROWS = 8;
   const skeletonWidths = ["62%", "48%", "70%", "55%"];
-
-  /** A non-negative integer from a querystring value, or null when it is not one. */
-  function parseIntParam(raw: string | null): number | null {
-    if (raw === null || !/^\d{1,9}$/.test(raw)) return null;
-    return Number(raw);
-  }
-
-  function parseLimit(raw: string | null): number | null {
-    const n = parseIntParam(raw);
-    return n !== null && n >= 1 && n <= MAX_LIMIT ? n : null;
-  }
 
   function rangeLabel(offset: number, limit: number, total: number): string {
     if (total === 0) return "0 of 0";
@@ -28,7 +16,7 @@
 <script lang="ts">
   import { tick } from "svelte";
   import { useUsers } from "../api/queries";
-  import { DEFAULT_LIMIT, type User } from "../api/types";
+  import { DEFAULT_LIMIT, MAX_LIMIT, type User } from "../api/types";
   import Button from "../components/Button.svelte";
   import DeleteUserDialog from "../components/DeleteUserDialog.svelte";
   import EmptyState from "../components/EmptyState.svelte";
@@ -37,24 +25,24 @@
   import Rev from "../components/Rev.svelte";
   import Skeleton from "../components/Skeleton.svelte";
   import { formatDateTime, formatRelative } from "../lib/format";
+  import { parseIntParam } from "../lib/params";
   import { location, setQuery } from "../lib/router.svelte";
   import "../styles/users-list.css";
 
   // Pagination comes from ?limit=&offset=; anything the api would reject falls back to the default.
   const rawLimit = $derived(location.query.get("limit"));
   const rawOffset = $derived(location.query.get("offset"));
-  const limit = $derived(parseLimit(rawLimit) ?? DEFAULT_LIMIT);
-  const offset = $derived(parseIntParam(rawOffset) ?? 0);
-  const limitBad = $derived(rawLimit !== null && parseLimit(rawLimit) === null);
-  const offsetBad = $derived(rawOffset !== null && parseIntParam(rawOffset) === null);
+  const validLimit = $derived(parseIntParam(rawLimit, 1, MAX_LIMIT));
+  const validOffset = $derived(parseIntParam(rawOffset, 0));
+  const limit = $derived(validLimit ?? DEFAULT_LIMIT);
+  const offset = $derived(validOffset ?? 0);
 
   // Clean the address bar too, so a bad link is not shared on.
   $effect(() => {
-    if (!limitBad && !offsetBad) return;
     const drop: Record<string, null> = {};
-    if (limitBad) drop.limit = null;
-    if (offsetBad) drop.offset = null;
-    setQuery(drop, { replace: true });
+    if (rawLimit !== null && validLimit === null) drop.limit = null;
+    if (rawOffset !== null && validOffset === null) drop.offset = null;
+    if (Object.keys(drop).length > 0) setQuery(drop, { replace: true });
   });
 
   function go(nextLimit: number, nextOffset: number, replace = false) {

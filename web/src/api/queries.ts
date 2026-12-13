@@ -1,11 +1,11 @@
-import { QueryClient, createMutation, createQuery, keepPreviousData, useQueryClient } from "@tanstack/svelte-query";
+import { QueryClient, createMutation, createQuery, keepPreviousData, skipToken, useQueryClient } from "@tanstack/svelte-query";
 import { ApiError, checkReady, createUser, deleteUser, getUser, listUsers, updateUser, type ListParams } from "./client";
 import type { CreateUserInput, UpdateUserInput, User, Versioned } from "./types";
 
 export const keys = {
   users: ["users"] as const,
   list: (p: ListParams) => ["users", "list", p.limit, p.offset] as const,
-  detail: (id: number) => ["users", "detail", id] as const,
+  detail: (id: number | null) => ["users", "detail", id] as const,
   ready: ["ready"] as const,
 };
 
@@ -35,13 +35,12 @@ export function useUsers(params: () => ListParams) {
   });
 }
 
-export function useUser(id: () => number) {
+export function useUser(id: () => number | null) {
   return createQuery(() => {
     const n = id();
     return {
       queryKey: keys.detail(n),
-      queryFn: ({ signal }) => getUser(n, signal),
-      enabled: Number.isSafeInteger(n) && n > 0,
+      queryFn: n === null ? skipToken : ({ signal }) => getUser(n, signal),
     };
   });
 }

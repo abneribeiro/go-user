@@ -1,12 +1,3 @@
-<script module lang="ts">
-  /** The api takes a positive integer id; anything else cannot exist. */
-  export function parseId(raw: string | undefined): number | null {
-    if (!raw || !/^\d+$/.test(raw)) return null;
-    const n = Number(raw);
-    return Number.isSafeInteger(n) && n > 0 ? n : null;
-  }
-</script>
-
 <script lang="ts">
   import "../styles/user-form.css";
   import { isApiError } from "../api/client";
@@ -22,6 +13,7 @@
   import Skeleton from "../components/Skeleton.svelte";
   import UserForm from "../components/UserForm.svelte";
   import { formatDateTime, formatRelative } from "../lib/format";
+  import { parseIntParam } from "../lib/params";
   import { navigate } from "../lib/router.svelte";
   import { useToast } from "../lib/toast.svelte";
   import { diff, type UserDraft } from "../lib/validation";
@@ -29,10 +21,9 @@
   // Routes re-creates this page per id, so no draft or conflict carries over.
   let { id: raw }: { id: string } = $props();
 
-  const id = $derived(parseId(raw));
+  const id = $derived(parseIntParam(raw, 1));
 
-  // Disabled for an id that cannot exist: no request is made.
-  const q = useUser(() => id ?? 0);
+  const q = useUser(() => id);
   const update = useUpdateUser();
   const toast = useToast();
   const editTitleId = $props.id();
