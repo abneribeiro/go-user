@@ -16,6 +16,11 @@ describe("api client", () => {
     expect(await getUser(1)).toEqual({ data: ana, etag: '"3"' });
   });
 
+  it("keeps the ETag strong when a proxy weakened it", async () => {
+    mockFetch({ "GET /v1/users/1": () => json(ana, 200, { ETag: 'W/"3"' }) });
+    expect((await getUser(1)).etag).toBe('"3"');
+  });
+
   it("sends a json body on create", async () => {
     const { calls } = mockFetch({ "POST /v1/users": () => versioned(ana, 201) });
     await createUser({ name: "Ana", email: "ana@example.com" });

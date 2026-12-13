@@ -82,8 +82,9 @@ async function toApiError(res: Response, requestId: string): Promise<ApiError> {
 }
 
 function etagOf(headers: Headers, user: User): string {
-  // The api always sends it; the fallback keeps the same strong format.
-  return headers.get("ETag") ?? `"${user.version}"`;
+  // A compressing proxy may weaken the tag to W/"3", and If-Match takes only a
+  // strong one; the fallback keeps the same strong format.
+  return headers.get("ETag")?.replace(/^W\//, "") ?? `"${user.version}"`;
 }
 
 const usersPath = "/v1/users";
