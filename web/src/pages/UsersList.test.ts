@@ -291,7 +291,7 @@ describe("UsersList", () => {
     expect(listCalls(calls).length).toBeGreaterThan(1);
   });
 
-  it("shows the api detail when the delete fails", async () => {
+  it("shows the api detail in the dialog when the delete fails", async () => {
     const user = userEvent.setup();
     mockFetch({
       "GET /v1/users": listFrom({ users: makeUsers(3) }),
@@ -299,11 +299,46 @@ describe("UsersList", () => {
     });
     renderApp("/");
 
-    await user.click(await screen.findByRole("button", { name: "Delete Ana Souza" }));
-    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Delete user" }));
+    const remove = await screen.findByRole("button", { name: "Delete Ana Souza" });
+    await user.click(remove);
+    const dialog = screen.getByRole("dialog");
+    await user.click(within(dialog).getByRole("button", { name: "Delete user" }));
 
-    const toast = await screen.findByText("The database is down.");
-    expect(toast).toHaveAttribute("data-tone", "error");
+    const alert = await within(dialog).findByRole("alert");
+    expect(alert).toHaveTextContent("Could not delete the user");
+    expect(alert).toHaveTextContent("The database is down.");
+    expect(dialog).toHaveAttribute("open");
     expect(screen.getByRole("link", { name: "Ana Souza" })).toBeInTheDocument();
+
+    // Cancelling clears the failure: the next attempt starts clean.
+    await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    await user.click(remove);
+    await waitFor(() => expect(dialog).toHaveAttribute("open"));
+    expect(within(dialog).queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("keeps a delete the browser closed the dialog on out of the next user's dialog", async () => {
+    const user = userEvent.setup();
+    let fail!: () => void;
+    mockFetch({
+      "GET /v1/users": listFrom({ users: makeUsers(3) }),
+      "DELETE /v1/users/3": () =>
+        new Promise<Response>((resolve) => (fail = () => resolve(problem(500, "Internal Server Error", "The database is down.")))),
+    });
+    renderApp("/");
+
+    await user.click(await screen.findByRole("button", { name: "Delete Ana Souza" }));
+    const dialog = screen.getByRole("dialog") as HTMLDialogElement;
+    await user.click(within(dialog).getByRole("button", { name: "Delete user" }));
+    await waitFor(() => expect(fail).toBeDefined());
+    dialog.close();
+    fail();
+    const confirm = within(dialog).getByRole("button", { name: "Delete user", hidden: true });
+    await waitFor(() => expect(confirm).not.toHaveAttribute("aria-busy"));
+
+    await user.click(screen.getByRole("button", { name: "Delete User 2" }));
+    await waitFor(() => expect(dialog).toHaveAttribute("open"));
+    expect(dialog).toHaveTextContent("User 2");
+    expect(within(dialog).queryByRole("alert")).not.toBeInTheDocument();
   });
 });

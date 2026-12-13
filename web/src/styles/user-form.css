@@ -144,11 +144,3 @@
     grid-template-columns: 1fr;
   }
 }
-
-.dialog-error {
-  margin-top: var(--s4);
-}
-
-.dialog-error .alert p {
-  color: inherit;
-}

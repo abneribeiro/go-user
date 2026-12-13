@@ -27,11 +27,10 @@
 
 <script lang="ts">
   import { tick } from "svelte";
-  import { isApiError } from "../api/client";
-  import { useDeleteUser, useUsers } from "../api/queries";
+  import { useUsers } from "../api/queries";
   import { DEFAULT_LIMIT, type User } from "../api/types";
   import Button from "../components/Button.svelte";
-  import ConfirmDialog from "../components/ConfirmDialog.svelte";
+  import DeleteUserDialog from "../components/DeleteUserDialog.svelte";
   import EmptyState from "../components/EmptyState.svelte";
   import ErrorAlert from "../components/ErrorAlert.svelte";
   import Monogram from "../components/Monogram.svelte";
@@ -39,7 +38,6 @@
   import Skeleton from "../components/Skeleton.svelte";
   import { formatDateTime, formatRelative } from "../lib/format";
   import { location, setQuery } from "../lib/router.svelte";
-  import { useToast } from "../lib/toast.svelte";
   import "../styles/users-list.css";
 
   // Pagination comes from ?limit=&offset=; anything the api would reject falls back to the default.
@@ -70,11 +68,10 @@
   }
 
   const users = useUsers(() => ({ limit, offset }));
-  const del = useDeleteUser();
-  const toast = useToast();
 
   let heading: HTMLHeadingElement | undefined = $state();
-  let target: User | null = $state(null);
+  let target = $state.raw<User | null>(null);
+  let confirming = $state(false);
 
   const data = $derived(users.data);
   const total = $derived(data?.total);
@@ -91,23 +88,17 @@
   const hasNext = $derived(total !== undefined && offset + limit < total);
   const sizes = $derived(PAGE_SIZES.includes(limit) ? PAGE_SIZES : [...PAGE_SIZES, limit].sort((a, b) => a - b));
 
-  function confirmDelete() {
-    if (!target) return;
-    del.mutate(target.id, {
-      onSuccess: () => toast("User deleted"),
-      onError: (err) => {
-        if (isApiError(err, 404)) toast("This user was already deleted");
-        else toast(isApiError(err) ? (err.detail ?? err.title) : "Could not delete the user. Try again.", "error");
-      },
-      onSettled: async (_d, err) => {
-        const refocus = !err || isApiError(err, 404);
-        target = null;
-        // The deleted row's button is gone, so focus goes back to the top of the page,
-        // once the dialog has closed.
-        await tick();
-        if (refocus) heading?.focus();
-      },
-    });
+  function askDelete(u: User) {
+    target = u;
+    confirming = true;
+  }
+
+  async function deleted() {
+    confirming = false;
+    // The deleted row's button is gone, so focus goes back to the top of the page,
+    // once the dialog has closed.
+    await tick();
+    heading?.focus();
   }
 </script>
 
@@ -171,7 +162,7 @@
                 <time datetime={u.updated_at} title={formatDateTime(u.updated_at)}>{formatRelative(u.updated_at)}</time>
               </td>
               <td class="cell-actions">
-                <Button variant="danger" size="sm" onclick={() => (target = u)} aria-label={`Delete ${u.name}`}>Delete</Button>
+                <Button variant="danger" size="sm" onclick={() => askDelete(u)} aria-label={`Delete ${u.name}`}>Delete</Button>
               </td>
             </tr>
           {/each}
@@ -215,18 +206,4 @@
   {/if}
 {/if}
 
-<ConfirmDialog
-  open={target !== null}
-  title="Delete user?"
-  confirmLabel="Delete user"
-  pending={del.isPending}
-  onconfirm={confirmDelete}
-  oncancel={() => (target = null)}
->
-  {#if target}
-    <p>
-      <strong class="wrap-anywhere">{target.name}</strong> (<span class="wrap-anywhere">{target.email}</span>) will be removed.
-      This cannot be undone.
-    </p>
-  {/if}
-</ConfirmDialog>
+<DeleteUserDialog open={confirming} user={target} oncancel={() => (confirming = false)} ondeleted={deleted} />

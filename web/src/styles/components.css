@@ -371,6 +371,14 @@
   justify-content: flex-end;
 }
 
+.dialog-error {
+  margin-top: var(--s4);
+}
+
+.dialog-error .alert p {
+  color: inherit;
+}
+
 /* toast */
 .toasts {
   position: fixed;

@@ -181,7 +181,7 @@ describe("user detail", () => {
     const user = userEvent.setup();
 
     await user.click(screen.getByRole("button", { name: "Delete user" }));
-    const dialog = await screen.findByRole("dialog", { name: "Delete this user?" });
+    const dialog = await screen.findByRole("dialog", { name: "Delete user?" });
     await user.click(within(dialog).getByRole("button", { name: "Delete user" }));
 
     await waitFor(() => expect(currentUrl()).toBe("/"));
@@ -199,7 +199,7 @@ describe("user detail", () => {
     const user = userEvent.setup();
 
     await user.click(screen.getByRole("button", { name: "Delete user" }));
-    const dialog = await screen.findByRole("dialog", { name: "Delete this user?" });
+    const dialog = await screen.findByRole("dialog", { name: "Delete user?" });
     await user.click(within(dialog).getByRole("button", { name: "Delete user" }));
 
     await waitFor(() => expect(currentUrl()).toBe("/"));
@@ -236,7 +236,7 @@ describe("user detail", () => {
     const user = userEvent.setup();
 
     await user.click(screen.getByRole("button", { name: "Delete user" }));
-    const dialog = await screen.findByRole("dialog", { name: "Delete this user?" });
+    const dialog = await screen.findByRole("dialog", { name: "Delete user?" });
     await user.click(within(dialog).getByRole("button", { name: "Delete user" }));
     await waitFor(() => expect(finish).toBeDefined());
     (dialog as HTMLDialogElement).close();

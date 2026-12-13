@@ -10,11 +10,11 @@
 <script lang="ts">
   import "../styles/user-form.css";
   import { isApiError } from "../api/client";
-  import { useDeleteUser, useUpdateUser, useUser } from "../api/queries";
+  import { useUpdateUser, useUser } from "../api/queries";
   import type { User, Versioned } from "../api/types";
   import Button from "../components/Button.svelte";
-  import ConfirmDialog from "../components/ConfirmDialog.svelte";
   import ConflictPanel, { type Conflict } from "../components/ConflictPanel.svelte";
+  import DeleteUserDialog from "../components/DeleteUserDialog.svelte";
   import EmptyState from "../components/EmptyState.svelte";
   import ErrorAlert from "../components/ErrorAlert.svelte";
   import Monogram from "../components/Monogram.svelte";
@@ -34,7 +34,6 @@
   // Disabled for an id that cannot exist: no request is made.
   const q = useUser(() => id ?? 0);
   const update = useUpdateUser();
-  const remove = useDeleteUser();
   const toast = useToast();
   const editTitleId = $props.id();
 
@@ -114,21 +113,6 @@
     edit = null;
     update.reset();
     resolveError = null;
-  }
-
-  function confirmDelete(userId: number) {
-    remove.mutate(userId, {
-      onSuccess: () => {
-        toast("User deleted");
-        navigate("/", { replace: true });
-      },
-      onError: (err) => {
-        if (isApiError(err, 404)) {
-          toast("This user was already deleted");
-          navigate("/", { replace: true });
-        }
-      },
-    });
   }
 </script>
 
@@ -211,27 +195,12 @@
     </UserForm>
   </section>
 
-  <ConfirmDialog
+  <DeleteUserDialog
     open={confirming}
-    title="Delete this user?"
-    confirmLabel="Delete user"
-    pending={remove.isPending}
-    onconfirm={() => confirmDelete(user.id)}
-    oncancel={() => {
-      confirming = false;
-      // A reset would drop the callbacks of a delete still on its way.
-      if (!remove.isPending) remove.reset();
-    }}
-  >
-    <p>
-      <span class="wrap-anywhere">{user.name} ({user.email})</span> will be removed. This cannot be undone.
-    </p>
-    {#if remove.error && !isApiError(remove.error, 404)}
-      <div class="dialog-error">
-        <ErrorAlert error={remove.error} title="Could not delete the user" />
-      </div>
-    {/if}
-  </ConfirmDialog>
+    {user}
+    oncancel={() => (confirming = false)}
+    ondeleted={() => navigate("/", { replace: true })}
+  />
 {:else if q.isError}
   {#if isApiError(q.error, 404)}
     {@render missing()}
