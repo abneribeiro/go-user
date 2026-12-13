@@ -31,8 +31,9 @@ middlewares, outermost first:
 | 3     | `requestLogger`   | one log line per request: method, path, status, bytes, latency |
 | 4     | `secureHeaders`   | `nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer` |
 | 5     | `maxBytes`        | caps the body at `MAX_BODY_BYTES`                           |
-| 6     | `requireJSON`     | `415` for a write without `application/json`               |
+| 6     | `requireJSON`     | `415` for a `POST`, `PUT` or `PATCH` without `application/json`, routed or not |
 | 7     | `TimeoutHandler`  | `503` once a handler runs past `HANDLER_TIMEOUT`            |
+| 8     | `keepStack`       | carries a panic's stack out of `TimeoutHandler`'s goroutine, so `recoverPanic` logs where the handler failed |
 
 then `http.ServeMux` routes by method and path, with no router dependency.
 
@@ -42,6 +43,7 @@ then `http.ServeMux` routes by method and path, with no router dependency.
 
 | no route matches                         | answer                                                       |
 |------------------------------------------|--------------------------------------------------------------|
+| an unclean path, such as `//users/42`    | the mux's redirect to the clean path, as for a path with a route |
 | a path whose routes take other methods   | `405` as `problem+json`, with the mux's `Allow`              |
 | any other `GET` or `HEAD` outside `/v1`  | the frontend: a file from the build if the path names one, else `index.html` with `200`, so `/users/42` survives a reload |
 | anything else                            | `404` as `problem+json`                                      |
