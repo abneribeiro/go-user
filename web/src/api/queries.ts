@@ -56,9 +56,13 @@ export function useReady() {
 
 function useStore() {
   const qc = useQueryClient();
+  const dropLists = () => qc.invalidateQueries({ queryKey: [...keys.users, "list"] });
   return {
-    put: (v: Versioned<User>) => qc.setQueryData(keys.detail(v.data.id), v),
-    dropLists: () => qc.invalidateQueries({ queryKey: [...keys.users, "list"] }),
+    dropLists,
+    saved: (v: Versioned<User>) => {
+      qc.setQueryData(keys.detail(v.data.id), v);
+      return dropLists();
+    },
     forget: (id: number) => qc.removeQueries({ queryKey: keys.detail(id) }),
   };
 }
@@ -67,10 +71,7 @@ export function useCreateUser() {
   const s = useStore();
   return createMutation(() => ({
     mutationFn: (input: CreateUserInput) => createUser(input),
-    onSuccess: (v: Versioned<User>) => {
-      s.put(v);
-      return s.dropLists();
-    },
+    onSuccess: s.saved,
   }));
 }
 
@@ -84,10 +85,7 @@ export function useUpdateUser() {
   const s = useStore();
   return createMutation(() => ({
     mutationFn: ({ id, patch, etag }: UpdateVars) => updateUser(id, patch, etag),
-    onSuccess: (v: Versioned<User>) => {
-      s.put(v);
-      return s.dropLists();
-    },
+    onSuccess: s.saved,
   }));
 }
 
