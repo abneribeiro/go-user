@@ -37,7 +37,7 @@ curl -X PATCH localhost:8080/v1/users/1 \
 
 ## **configuration**
 
-read from the environment (`.env` is loaded by the `Makefile`). only `DATABASE_URL` is required; an unparseable value is a startup error.
+read from the environment (`.env` is loaded by the `Makefile`). only `DATABASE_URL` is required. an unparseable or non-positive value is a startup error, and `HANDLER_TIMEOUT` must be shorter than `WRITE_TIMEOUT`.
 
 | variable           | default       |
 |--------------------|---------------|
