@@ -42,6 +42,7 @@ test("create, find in the list, edit and delete a user", async ({ page }) => {
   await expect(page.getByRole("link", { name: "Ana Souza" }).first()).toBeVisible();
   await page.getByRole("link", { name: "Ana Souza" }).first().click();
   await expect(page).toHaveURL(new RegExp(`/users/${id}$`));
+  await expect(page).toHaveTitle("Ana Souza – go-user");
 
   await page.getByLabel("Name").fill("Ana Lima");
   await page.getByRole("button", { name: "Save changes" }).click();
@@ -55,9 +56,11 @@ test("create, find in the list, edit and delete a user", async ({ page }) => {
   await dialog.getByRole("button", { name: "Delete user" }).click();
   await expect(toast(page, "User deleted")).toBeVisible();
   await expect(page).toHaveURL(/\/$/);
+  await expect(page).toHaveTitle("Users – go-user");
 
   await page.goto(`/users/${id}`);
   await expect(page.getByText("This user does not exist.")).toBeVisible();
+  await expect(page).toHaveTitle("User not found – go-user");
 });
 
 test("a duplicate email lands on the email field", async ({ page }) => {

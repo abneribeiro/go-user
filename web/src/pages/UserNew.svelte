@@ -2,6 +2,7 @@
   import "../styles/user-form.css";
   import { useCreateUser } from "../api/queries";
   import Button from "../components/Button.svelte";
+  import Title from "../components/Title.svelte";
   import UserForm from "../components/UserForm.svelte";
   import { navigate } from "../lib/router.svelte";
   import { useToast } from "../lib/toast.svelte";
@@ -19,6 +20,8 @@
       },
     });
 </script>
+
+<Title text="New user" />
 
 <a href="/" class="back">All users</a>
 <header class="page-head">

@@ -23,6 +23,7 @@ describe("user detail", () => {
     renderApp("/users/1");
 
     expect(await loaded()).toHaveTextContent("Ana");
+    expect(document.title).toBe("Ana – go-user");
     expect(screen.getByText("ana@example.com", { selector: "p" })).toBeInTheDocument();
     expect(document.querySelector(".page-head .rev")).toHaveTextContent("rev 3");
     expect(document.querySelector(`time[datetime="${ana.created_at}"]`)).toBeInTheDocument();

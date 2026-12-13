@@ -25,6 +25,7 @@
   import RelativeTime from "../components/RelativeTime.svelte";
   import Rev from "../components/Rev.svelte";
   import Skeleton from "../components/Skeleton.svelte";
+  import Title from "../components/Title.svelte";
   import { parseIntParam } from "../lib/params";
   import { location, setQuery } from "../lib/router.svelte";
   import "../styles/users-list.css";
@@ -89,6 +90,8 @@
     heading?.focus();
   }
 </script>
+
+<Title text="Users" />
 
 <div class="page-head">
   <h1 bind:this={heading} tabindex="-1" class="users-title">

@@ -12,6 +12,7 @@
   import RelativeTime from "../components/RelativeTime.svelte";
   import Rev from "../components/Rev.svelte";
   import Skeleton from "../components/Skeleton.svelte";
+  import Title from "../components/Title.svelte";
   import UserForm from "../components/UserForm.svelte";
   import { formatDateTime } from "../lib/format";
   import { parseIntParam } from "../lib/params";
@@ -50,6 +51,7 @@
   const changes = $derived(base ? diff(toDraft(base.data), draft) : {});
   const dirty = $derived(Object.keys(changes).length > 0);
   const formError = $derived(resolveError ?? (isApiError(update.error, 412) ? null : update.error));
+  const title = $derived(q.data ? q.data.data.name : id === null || isApiError(q.error, 404) ? "User not found" : "User");
 
   function save(userId: number, patch: Partial<UserDraft>, from: Versioned<User>) {
     resolveError = null;
@@ -114,6 +116,8 @@
     <a href="/">Go to users</a>
   </EmptyState>
 {/snippet}
+
+<Title text={title} />
 
 <a href="/" class="back">All users</a>
 {#if id === null}
