@@ -33,6 +33,8 @@ describe("initials", () => {
     ["  ana  maria   souza ", "AS"],
     ["élodie durand", "ÉD"],
     ["😀 Smile", "😀S"],
+    ["Carla (theirs)", "CT"],
+    ["- Ana -", "A"],
     ["", "?"],
     ["   ", "?"],
   ])("%j → %j", (name, want) => {
