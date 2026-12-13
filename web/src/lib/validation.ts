@@ -17,7 +17,7 @@ export function normalize(d: UserDraft): UserDraft {
 }
 
 // Go counts runes, not UTF-16 units: spread iterates code points.
-const runes = (s: string) => [...s].length;
+export const runes = (s: string) => [...s].length;
 
 // A bare addr-spec: no display name, angle brackets, spaces or comments.
 const plainAddress = /^[^\s@<>()[\]\\,;:"]+@[^\s@<>()[\]\\,;:"]+$/;

@@ -68,6 +68,19 @@ describe("new user", () => {
     expect(screen.queryByText("Enter a name.")).not.toBeInTheDocument();
   });
 
+  it("counts characters like the api once a value gets close to the limit", async () => {
+    mockFetch({});
+    renderApp("/users/new");
+    const user = userEvent.setup();
+    const name = screen.getByLabelText("Name");
+
+    await user.click(name);
+    await user.paste("😀".repeat(39));
+    expect(name).not.toHaveAccessibleDescription();
+    await user.paste("😀");
+    expect(name).toHaveAccessibleDescription("40 of 50 characters");
+  });
+
   it("puts a 409 on the email field", async () => {
     mockFetch({ "POST /v1/users": () => problem(409, "Conflict", "user already exists") });
     renderApp("/users/new");

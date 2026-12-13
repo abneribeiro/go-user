@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
   import { mapServerError } from "../lib/server-errors";
-  import { EMAIL_MAX, NAME_MAX, hasErrors, normalize, validate, type UserDraft } from "../lib/validation";
+  import { EMAIL_MAX, NAME_MAX, hasErrors, normalize, runes, validate, type UserDraft } from "../lib/validation";
   import Button from "./Button.svelte";
   import ErrorAlert from "./ErrorAlert.svelte";
   import Field from "./Field.svelte";
@@ -46,9 +46,6 @@
   }: Props = $props();
 
   const inputs: Partial<Record<Key, HTMLInputElement>> = $state({});
-
-  // Go counts runes; spread counts code points the same way.
-  const runes = (s: string) => [...s].length;
 
   /** "42 of 50 characters", only once the value gets close to the limit. */
   function counter(v: string, max: number): string | undefined {
