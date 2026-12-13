@@ -195,7 +195,7 @@
 {:else}
   <div aria-busy="true" aria-label="Loading user">
     <header class="page-head user-head">
-      <span class="monogram" aria-hidden="true"></span>
+      <span class="monogram skeleton-mono" aria-hidden="true"></span>
       <div class="user-ident">
         <Skeleton width={220} />
         <Skeleton width={180} />

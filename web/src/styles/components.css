@@ -321,6 +321,10 @@
   }
 }
 
+.skeleton-mono {
+  background: var(--line);
+}
+
 /* dialog */
 .dialog {
   width: min(420px, calc(100vw - 32px));
