@@ -5,7 +5,6 @@ import (
 	"database/sql"
 	"embed"
 	"fmt"
-	"sort"
 )
 
 //go:embed migrations/*.sql
@@ -33,17 +32,14 @@ func Migrate(ctx context.Context, db *sql.DB) error {
 		return err
 	}
 
+	// ReadDir sorts by file name, the order the migrations apply in.
 	entries, err := migrationsFS.ReadDir("migrations")
 	if err != nil {
 		return err
 	}
-	names := make([]string, 0, len(entries))
-	for _, e := range entries {
-		names = append(names, e.Name())
-	}
-	sort.Strings(names)
 
-	for _, name := range names {
+	for _, e := range entries {
+		name := e.Name()
 		var applied bool
 		const q = "SELECT EXISTS (SELECT 1 FROM schema_migrations WHERE version = $1)"
 		if err := conn.QueryRowContext(ctx, q, name).Scan(&applied); err != nil {
