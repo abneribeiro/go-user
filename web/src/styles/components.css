@@ -193,6 +193,13 @@
   }
 }
 
+/* Reduced motion stops the turn, not the sign that the action still runs. */
+@media (prefers-reduced-motion: reduce) {
+  .spinner {
+    animation: pulse 1.2s ease-in-out infinite !important;
+  }
+}
+
 /* field */
 .field {
   display: grid;
