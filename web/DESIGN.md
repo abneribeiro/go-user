@@ -60,4 +60,4 @@ the light and dark values live in the file; this is what each role is for.
 
 ## quality floor
 
-visible `:focus-visible` ring (2px accent, 2px offset), every input has a `<label>`, errors linked with `aria-describedby`, toasts in an `aria-live="polite"` region, a pending button or one with nothing to do is `aria-disabled`, not `disabled`, so it keeps focus, dialog traps focus and closes on escape (native `<dialog>`), works from 360px up, both colour schemes via `prefers-color-scheme`.
+visible `:focus-visible` ring (2px accent, 2px offset), every input has a `<label>`, errors linked with `aria-describedby`, toasts in an `aria-live="polite"` region, a pending button or one with nothing to do is `aria-disabled`, not `disabled`, so it keeps focus, dialog traps focus and closes on escape (native `<dialog>`), each page has its own title, read out by a live region on a client-side navigation, works from 360px up, both colour schemes via `prefers-color-scheme`.
