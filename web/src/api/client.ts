@@ -87,7 +87,7 @@ function etagOf(headers: Headers, user: User): string {
 }
 
 const usersPath = "/v1/users";
-const userPath = (id: number) => `${usersPath}/${encodeURIComponent(id)}`;
+const userPath = (id: number) => `${usersPath}/${id}`;
 
 export interface ListParams {
   limit: number;
