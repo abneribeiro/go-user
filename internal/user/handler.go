@@ -231,8 +231,9 @@ func parseIfMatch(r *http.Request) (int, error) {
 	if len(raw) < 2 || raw[0] != '"' || raw[len(raw)-1] != '"' {
 		return 0, errBadIfMatch
 	}
+	// Atoi also reads "+1" and "01" as 1, but a strong ETag matches byte for byte.
 	v, err := strconv.Atoi(raw[1 : len(raw)-1])
-	if err != nil || v < 1 {
+	if err != nil || v < 1 || etag(v) != raw {
 		return 0, errBadIfMatch
 	}
 	return v, nil
