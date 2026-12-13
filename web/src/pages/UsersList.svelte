@@ -22,9 +22,9 @@
   import EmptyState from "../components/EmptyState.svelte";
   import ErrorAlert from "../components/ErrorAlert.svelte";
   import Monogram from "../components/Monogram.svelte";
+  import RelativeTime from "../components/RelativeTime.svelte";
   import Rev from "../components/Rev.svelte";
   import Skeleton from "../components/Skeleton.svelte";
-  import { formatDateTime, formatRelative } from "../lib/format";
   import { parseIntParam } from "../lib/params";
   import { location, setQuery } from "../lib/router.svelte";
   import "../styles/users-list.css";
@@ -146,9 +146,7 @@
               </td>
               <td class="cell-email wrap-anywhere">{u.email}</td>
               <td class="cell-rev"><Rev version={u.version} /></td>
-              <td class="cell-updated">
-                <time datetime={u.updated_at} title={formatDateTime(u.updated_at)}>{formatRelative(u.updated_at)}</time>
-              </td>
+              <td class="cell-updated"><RelativeTime datetime={u.updated_at} /></td>
               <td class="cell-actions">
                 <Button variant="danger" size="sm" onclick={() => askDelete(u)} aria-label={`Delete ${u.name}`}>Delete</Button>
               </td>

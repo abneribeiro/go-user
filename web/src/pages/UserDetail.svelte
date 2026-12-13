@@ -9,10 +9,11 @@
   import EmptyState from "../components/EmptyState.svelte";
   import ErrorAlert from "../components/ErrorAlert.svelte";
   import Monogram from "../components/Monogram.svelte";
+  import RelativeTime from "../components/RelativeTime.svelte";
   import Rev from "../components/Rev.svelte";
   import Skeleton from "../components/Skeleton.svelte";
   import UserForm from "../components/UserForm.svelte";
-  import { formatDateTime, formatRelative } from "../lib/format";
+  import { formatDateTime } from "../lib/format";
   import { parseIntParam } from "../lib/params";
   import { navigate } from "../lib/router.svelte";
   import { useToast } from "../lib/toast.svelte";
@@ -143,9 +144,7 @@
     </div>
     <div>
       <dt>Updated</dt>
-      <dd>
-        <time datetime={user.updated_at} title={formatDateTime(user.updated_at)}>{formatRelative(user.updated_at)}</time>
-      </dd>
+      <dd><RelativeTime datetime={user.updated_at} /></dd>
     </div>
     <div>
       <dt>ID</dt>

@@ -2,6 +2,7 @@ import { screen, waitFor, within } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it } from "vitest";
 import type { User } from "../api/types";
+import { formatDateTime } from "../lib/format";
 import { json, mockFetch, problem, renderApp } from "../test/render";
 
 afterEach(() => vi.unstubAllGlobals());
@@ -52,7 +53,9 @@ describe("UsersList", () => {
     expect(first.getByText("ana@example.com")).toBeInTheDocument();
     expect(first.getByText("rev")).toBeInTheDocument();
     expect(first.getByRole("button", { name: "Delete Ana Souza" })).toBeInTheDocument();
-    expect(first.getByText((_, el) => el?.tagName === "TIME")).toHaveAttribute("datetime", "2026-12-01T10:00:00Z");
+    const updated = first.getByText((_, el) => el?.tagName === "TIME");
+    expect(updated).toHaveAttribute("datetime", "2026-12-01T10:00:00Z");
+    expect(updated).toHaveAttribute("title", formatDateTime("2026-12-01T10:00:00Z"));
     expect(screen.getByRole("table")).toBeInTheDocument();
     expect(screen.getAllByRole("columnheader").map((h) => h.getAttribute("scope"))).toEqual(Array(5).fill("col"));
     const nav = screen.getByRole("navigation", { name: "Pagination" });

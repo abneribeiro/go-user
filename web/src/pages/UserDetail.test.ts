@@ -2,6 +2,7 @@ import { screen, waitFor, within } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it } from "vitest";
 import type { User } from "../api/types";
+import { formatDateTime } from "../lib/format";
 import { currentUrl, json, mockFetch, problem, renderApp } from "../test/render";
 
 const ana: User = {
@@ -32,6 +33,7 @@ describe("user detail", () => {
     expect(screen.getByText("ana@example.com", { selector: "p" })).toBeInTheDocument();
     expect(document.querySelector(".page-head .rev")).toHaveTextContent("rev 3");
     expect(document.querySelector(`time[datetime="${ana.created_at}"]`)).toBeInTheDocument();
+    expect(document.querySelector(`time[datetime="${ana.updated_at}"]`)).toHaveAttribute("title", formatDateTime(ana.updated_at));
     expect(screen.getByLabelText("Name")).toHaveValue("Ana");
     expect(screen.getByRole("button", { name: "Save changes" })).toBeDisabled();
     expect(screen.getByText("No changes")).toBeInTheDocument();
