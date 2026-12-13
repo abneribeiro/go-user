@@ -89,6 +89,21 @@ func TestUserRoutesRequireJSON(t *testing.T) {
 	}
 }
 
+func TestOversizedBodyIs413(t *testing.T) {
+	body := `{"name":"` + strings.Repeat("a", 1<<20) + `"}`
+	req := httptest.NewRequest(http.MethodPost, "/v1/users", strings.NewReader(body))
+	req.Header.Set("Content-Type", "application/json")
+	rec := httptest.NewRecorder()
+	newTestHandler(nil).ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusRequestEntityTooLarge {
+		t.Fatalf("status = %d, wanted 413", rec.Code)
+	}
+	if ct := rec.Header().Get("Content-Type"); ct != "application/problem+json" {
+		t.Errorf("Content-Type = %q, wanted application/problem+json", ct)
+	}
+}
+
 // Without a catch-all on the mux, a missing route is a 404 for every method,
 // and a real route keeps its 405, both as problem+json.
 func TestUnmatchedRequestsAreProblems(t *testing.T) {

@@ -2,8 +2,6 @@ package server
 
 import (
 	"bytes"
-	"encoding/json"
-	"errors"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -197,33 +195,6 @@ func TestRequireJSONIgnoresReads(t *testing.T) {
 		if rec.Code != http.StatusOK {
 			t.Errorf("%s: status = %d, wanted 200", m, rec.Code)
 		}
-	}
-}
-
-func TestOversizedBodyIs413(t *testing.T) {
-	const limit = 1024
-
-	h := maxBytes(limit)(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		var dst map[string]any
-		if err := json.NewDecoder(r.Body).Decode(&dst); err != nil {
-			var maxErr *http.MaxBytesError
-			if errors.As(err, &maxErr) {
-				w.WriteHeader(http.StatusRequestEntityTooLarge)
-				return
-			}
-			w.WriteHeader(http.StatusBadRequest)
-			return
-		}
-		w.WriteHeader(http.StatusOK)
-	}))
-
-	body := `{"name":"` + strings.Repeat("a", 2*limit) + `"}`
-	req := httptest.NewRequest(http.MethodPost, "/v1/users", strings.NewReader(body))
-	rec := httptest.NewRecorder()
-	h.ServeHTTP(rec, req)
-
-	if rec.Code != http.StatusRequestEntityTooLarge {
-		t.Fatalf("status = %d, wanted 413", rec.Code)
 	}
 }
 
