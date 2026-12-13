@@ -40,7 +40,6 @@ func Handler() http.Handler {
 	return newHandler(sub)
 }
 
-// newHandler takes the build output as fsys, so tests can pass an fstest.MapFS.
 func newHandler(fsys fs.FS) http.Handler {
 	if _, err := fs.Stat(fsys, "index.html"); err != nil {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -67,12 +66,8 @@ func newHandler(fsys fs.FS) http.Handler {
 	})
 }
 
-// serveFile reports false when name is not a regular file, leaving the
-// response untouched. Directories are never listed.
+// serveFile reports false, writing nothing, when name is not a regular file.
 func serveFile(w http.ResponseWriter, r *http.Request, fsys fs.FS, name string) bool {
-	if !fs.ValidPath(name) {
-		return false
-	}
 	f, err := fsys.Open(name)
 	if err != nil {
 		return false
@@ -97,14 +92,10 @@ func serveFile(w http.ResponseWriter, r *http.Request, fsys fs.FS, name string) 
 	default:
 		w.Header().Set("Cache-Control", "no-cache")
 	}
-
-	// ServeContent sets Content-Type from the extension and handles HEAD and Range.
 	http.ServeContent(w, r, name, info.ModTime(), content)
 	return true
 }
 
-// setHTMLHeaders makes the browser revalidate the page, so a deploy is picked
-// up on the next load, and restricts what the page may load.
 func setHTMLHeaders(w http.ResponseWriter) {
 	w.Header().Set("Cache-Control", "no-cache")
 	w.Header().Set("Content-Security-Policy", csp)
