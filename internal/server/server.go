@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"log/slog"
 	"net/http"
+	"strings"
 
 	"github.com/abneribeiro/go-user/internal/config"
 	"github.com/abneribeiro/go-user/internal/docs"
@@ -35,12 +36,9 @@ func New(d Deps) http.Handler {
 
 	docs.Register(mux)
 	user.NewHandler(user.NewPostgresRepository(d.DB), d.Log).RegisterRoutes(mux)
-	// Last, and only as a convenience: GET / is the least specific pattern, so
-	// the order of registration does not change which handler wins.
-	web.Register(mux)
 
 	// TimeoutHandler buffers responses and sends its body as text/plain.
-	var h http.Handler = http.TimeoutHandler(mux, d.Cfg.HandlerTimeout,
+	var h http.Handler = http.TimeoutHandler(fallback(mux, web.Handler()), d.Cfg.HandlerTimeout,
 		problem.Body(http.StatusServiceUnavailable, "the request took too long"))
 	h = requireJSON(h)
 	h = maxBytes(d.Cfg.MaxBodyBytes)(h)
@@ -50,6 +48,60 @@ func New(d Deps) http.Handler {
 	h = recoverPanic(d.Log)(h)
 	return h
 }
+
+// fallback answers what no route matches. A catch-all pattern on the mux would
+// turn every other method on every path into a 405, so the frontend stays off
+// it: GET and HEAD outside /v1/ get the app, the rest the mux's own 404 or 405
+// as problem+json.
+func fallback(mux *http.ServeMux, frontend http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		h, pattern := mux.Handler(r)
+		if pattern != "" {
+			mux.ServeHTTP(w, r)
+			return
+		}
+
+		// With no pattern, h is the mux's text/plain 404 or 405: run it on a
+		// scratch writer to learn which, and the Allow list of a 405.
+		var s scratch
+		h.ServeHTTP(&s, r)
+
+		switch {
+		case s.status == http.StatusMethodNotAllowed:
+			w.Header().Set("Allow", s.Header().Get("Allow"))
+			problem.Write(w, http.StatusMethodNotAllowed, "use one of the methods listed in Allow")
+		case isPage(r):
+			frontend.ServeHTTP(w, r)
+		default:
+			problem.Write(w, http.StatusNotFound, "no route matches this path")
+		}
+	})
+}
+
+// isPage reports whether r can be a frontend page: a read outside the api.
+func isPage(r *http.Request) bool {
+	if r.Method != http.MethodGet && r.Method != http.MethodHead {
+		return false
+	}
+	return r.URL.Path != "/v1" && !strings.HasPrefix(r.URL.Path, "/v1/")
+}
+
+// scratch keeps the status and headers of a response and drops its body.
+type scratch struct {
+	header http.Header
+	status int
+}
+
+func (s *scratch) Header() http.Header {
+	if s.header == nil {
+		s.header = http.Header{}
+	}
+	return s.header
+}
+
+func (s *scratch) Write(b []byte) (int, error) { return len(b), nil }
+
+func (s *scratch) WriteHeader(status int) { s.status = status }
 
 func writeStatusOK(w http.ResponseWriter) {
 	w.Header().Set("Content-Type", "application/json")

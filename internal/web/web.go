@@ -9,8 +9,6 @@ import (
 	"net/http"
 	"path"
 	"strings"
-
-	"github.com/abneribeiro/go-user/internal/problem"
 )
 
 // all: keeps .gitkeep, so the package compiles before the first build.
@@ -35,22 +33,14 @@ const notBuiltPage = `<!doctype html>
 </body>
 </html>`
 
-func Register(mux *http.ServeMux) {
+// Handler serves the embedded build, or a page that says to build it.
+func Handler() http.Handler {
 	// Sub only fails on an invalid directory name.
 	sub, _ := fs.Sub(dist, "dist")
-	register(mux, sub)
+	return newHandler(sub)
 }
 
-// register takes the build output as fsys, so tests can pass an fstest.MapFS.
-func register(mux *http.ServeMux, fsys fs.FS) {
-	// GET /v1/ outranks GET /, so a mistyped api path gets a problem, not the
-	// app. Other methods keep the mux's 405, so real routes report it as before.
-	mux.HandleFunc("GET /v1/", func(w http.ResponseWriter, r *http.Request) {
-		problem.Write(w, http.StatusNotFound, "no api route matches this path")
-	})
-	mux.Handle("GET /", newHandler(fsys))
-}
-
+// newHandler takes the build output as fsys, so tests can pass an fstest.MapFS.
 func newHandler(fsys fs.FS) http.Handler {
 	if _, err := fs.Stat(fsys, "index.html"); err != nil {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

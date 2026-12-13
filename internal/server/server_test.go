@@ -89,47 +89,65 @@ func TestUserRoutesRequireJSON(t *testing.T) {
 	}
 }
 
-func TestUnknownAPIRouteIsProblem(t *testing.T) {
-	rec := get(t, newTestHandler(t), "/v1/nope")
+// Without a catch-all on the mux, a missing route is a 404 for every method,
+// and a real route keeps its 405, both as problem+json.
+func TestUnmatchedRequestsAreProblems(t *testing.T) {
+	h := newTestHandler(t)
 
-	if rec.Code != http.StatusNotFound {
-		t.Fatalf("status = %d, wanted 404", rec.Code)
+	cases := []struct {
+		method, target string
+		status         int
+		allow          string
+	}{
+		{http.MethodGet, "/v1", http.StatusNotFound, ""},
+		{http.MethodGet, "/v1/nope", http.StatusNotFound, ""},
+		{http.MethodPost, "/v1/nope", http.StatusNotFound, ""},
+		{http.MethodDelete, "/v1/users/1/extra", http.StatusNotFound, ""},
+		{http.MethodDelete, "/nope", http.StatusNotFound, ""},
+		{http.MethodPut, "/v1/users/1", http.StatusMethodNotAllowed, "DELETE, GET, HEAD, PATCH"},
+		{http.MethodDelete, "/v1/users", http.StatusMethodNotAllowed, "GET, HEAD, POST"},
+		{http.MethodPost, "/healthz", http.StatusMethodNotAllowed, "GET, HEAD"},
 	}
-	if ct := rec.Header().Get("Content-Type"); ct != "application/problem+json" {
-		t.Fatalf("Content-Type = %q, wanted application/problem+json", ct)
+	for _, c := range cases {
+		t.Run(c.method+" "+c.target, func(t *testing.T) {
+			req := httptest.NewRequest(c.method, c.target, strings.NewReader(`{}`))
+			req.Header.Set("Content-Type", "application/json")
+			rec := httptest.NewRecorder()
+			h.ServeHTTP(rec, req)
+
+			if rec.Code != c.status {
+				t.Fatalf("status = %d, wanted %d", rec.Code, c.status)
+			}
+			if ct := rec.Header().Get("Content-Type"); ct != "application/problem+json" {
+				t.Errorf("Content-Type = %q, wanted application/problem+json", ct)
+			}
+			if allow := rec.Header().Get("Allow"); allow != c.allow {
+				t.Errorf("Allow = %q, wanted %q", allow, c.allow)
+			}
+		})
 	}
 }
 
-func TestAPIWrongMethodIs405(t *testing.T) {
-	req := httptest.NewRequest(http.MethodPut, "/v1/users/1", strings.NewReader(`{}`))
-	req.Header.Set("Content-Type", "application/json")
-	rec := httptest.NewRecorder()
-	newTestHandler(t).ServeHTTP(rec, req)
-
-	if rec.Code != http.StatusMethodNotAllowed {
-		t.Fatalf("status = %d, wanted 405", rec.Code)
-	}
-	if allow := rec.Header().Get("Allow"); !strings.Contains(allow, "PATCH") {
-		t.Fatalf("Allow = %q, wanted PATCH listed", allow)
-	}
-}
-
-// The frontend owns every other GET path, built or not.
+// The frontend owns every other GET and HEAD path, built or not.
 func TestFrontendServesAppRoutes(t *testing.T) {
 	h := newTestHandler(t)
 
-	for _, path := range []string{"/", "/users/42"} {
-		t.Run(path, func(t *testing.T) {
-			rec := get(t, h, path)
-			if rec.Code != http.StatusOK {
-				t.Fatalf("status = %d, wanted 200", rec.Code)
-			}
-			if ct := rec.Header().Get("Content-Type"); !strings.HasPrefix(ct, "text/html") {
-				t.Fatalf("Content-Type = %q, wanted text/html", ct)
-			}
-			if rec.Header().Get("Content-Security-Policy") == "" {
-				t.Error("Content-Security-Policy missing")
-			}
-		})
+	for _, method := range []string{http.MethodGet, http.MethodHead} {
+		for _, path := range []string{"/", "/users/42", "/users/new"} {
+			t.Run(method+" "+path, func(t *testing.T) {
+				rec := httptest.NewRecorder()
+				h.ServeHTTP(rec, httptest.NewRequest(method, path, nil))
+
+				if rec.Code != http.StatusOK {
+					t.Fatalf("status = %d, wanted 200", rec.Code)
+				}
+				if ct := rec.Header().Get("Content-Type"); !strings.HasPrefix(ct, "text/html") {
+					t.Fatalf("Content-Type = %q, wanted text/html", ct)
+				}
+				if rec.Header().Get("Content-Security-Policy") == "" {
+					t.Error("Content-Security-Policy missing")
+				}
+			})
+		}
 	}
 }

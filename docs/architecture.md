@@ -38,15 +38,15 @@ then `http.ServeMux` routes by method and path, with no router dependency.
 
 ## **frontend**
 
-`internal/web` embeds `internal/web/dist` with `go:embed all:dist` and registers two patterns:
+`internal/web` embeds `internal/web/dist` with `go:embed all:dist`. it is not a pattern on the mux: `server.New` hands it the requests no route matches.
 
-| pattern    | serves                                                                 |
-|------------|------------------------------------------------------------------------|
-| `GET /v1/` | `404` as `problem+json`: a mistyped api path never gets the app        |
-| `GET /`    | a file from the build if the path names one, else `index.html` with `200`, so `/users/42` survives a reload |
+| no route matches                         | answer                                                       |
+|------------------------------------------|--------------------------------------------------------------|
+| a path whose routes take other methods   | `405` as `problem+json`, with the mux's `Allow`              |
+| any other `GET` or `HEAD` outside `/v1`  | the frontend: a file from the build if the path names one, else `index.html` with `200`, so `/users/42` survives a reload |
+| anything else                            | `404` as `problem+json`                                      |
 
--   the mux picks the most specific pattern, so every api route, `/healthz`, `/readyz` and the docs still win over `GET /`
--   both patterns are `GET` only, so a wrong method on a real route is still the mux's `405` with `Allow`. the cost: a write to a path nobody serves is a `405` too, not a `404`
+-   a catch-all pattern such as `GET /` would make every other method on every path a `405`, so the frontend stays off the mux. `ServeMux.Handler` tells whether a request has a route, and the mux's own text/plain `404` or `405` becomes `problem+json`
 -   paths are cleaned against `/` before the lookup, and directories are never listed
 -   a missing file under `assets/` is a `404`: an old tab asking for a hashed bundle from the previous deploy gets an error, not html it would try to run as a script
 -   without a build, every path the frontend owns serves a short page that says to run `make web-build`

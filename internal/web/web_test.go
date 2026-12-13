@@ -11,17 +11,6 @@ import (
 
 const indexHTML = `<!doctype html><div id="root"></div>`
 
-// newTestMux registers a fake build next to two api-shaped routes, the way
-// server.New registers the real one.
-func newTestMux(t *testing.T, files fstest.MapFS) *http.ServeMux {
-	t.Helper()
-	mux := http.NewServeMux()
-	mux.HandleFunc("GET /v1/users/{id}", func(w http.ResponseWriter, r *http.Request) {})
-	mux.HandleFunc("PATCH /v1/users/{id}", func(w http.ResponseWriter, r *http.Request) {})
-	register(mux, files)
-	return mux
-}
-
 func builtFS() fstest.MapFS {
 	return fstest.MapFS{
 		"index.html":           {Data: []byte(indexHTML)},
@@ -39,7 +28,7 @@ func do(t *testing.T, h http.Handler, method, target string) *httptest.ResponseR
 }
 
 func TestServesAssetsWithLongCache(t *testing.T) {
-	mux := newTestMux(t, builtFS())
+	h := newHandler(builtFS())
 
 	cases := []struct{ path, contentType, body string }{
 		{"/assets/index-abc.js", "text/javascript", "console.log(1)"},
@@ -47,7 +36,7 @@ func TestServesAssetsWithLongCache(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.path, func(t *testing.T) {
-			rec := do(t, mux, http.MethodGet, c.path)
+			rec := do(t, h, http.MethodGet, c.path)
 			if rec.Code != http.StatusOK {
 				t.Fatalf("status = %d, wanted 200", rec.Code)
 			}
@@ -65,7 +54,7 @@ func TestServesAssetsWithLongCache(t *testing.T) {
 }
 
 func TestHeadServesHeadersOnly(t *testing.T) {
-	rec := do(t, newTestMux(t, builtFS()), http.MethodHead, "/assets/index-abc.js")
+	rec := do(t, newHandler(builtFS()), http.MethodHead, "/assets/index-abc.js")
 
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, wanted 200", rec.Code)
@@ -79,11 +68,11 @@ func TestHeadServesHeadersOnly(t *testing.T) {
 }
 
 func TestServesIndexForAppRoutes(t *testing.T) {
-	mux := newTestMux(t, builtFS())
+	h := newHandler(builtFS())
 
 	for _, p := range []string{"/", "/index.html", "/users/new", "/users/42", "/assets"} {
 		t.Run(p, func(t *testing.T) {
-			rec := do(t, mux, http.MethodGet, p)
+			rec := do(t, h, http.MethodGet, p)
 			if rec.Code != http.StatusOK {
 				t.Fatalf("status = %d, wanted 200", rec.Code)
 			}
@@ -104,7 +93,7 @@ func TestServesIndexForAppRoutes(t *testing.T) {
 }
 
 func TestOtherRootFilesRevalidate(t *testing.T) {
-	rec := do(t, newTestMux(t, builtFS()), http.MethodGet, "/favicon.svg")
+	rec := do(t, newHandler(builtFS()), http.MethodGet, "/favicon.svg")
 
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, wanted 200", rec.Code)
@@ -118,7 +107,7 @@ func TestOtherRootFilesRevalidate(t *testing.T) {
 }
 
 func TestMissingAssetIs404(t *testing.T) {
-	rec := do(t, newTestMux(t, builtFS()), http.MethodGet, "/assets/index-old.js")
+	rec := do(t, newHandler(builtFS()), http.MethodGet, "/assets/index-old.js")
 
 	if rec.Code != http.StatusNotFound {
 		t.Fatalf("status = %d, wanted 404", rec.Code)
@@ -128,39 +117,12 @@ func TestMissingAssetIs404(t *testing.T) {
 	}
 }
 
-func TestUnknownAPIPathIsProblem(t *testing.T) {
-	mux := newTestMux(t, builtFS())
-
-	for _, p := range []string{"/v1/nope", "/v1/", "/v1/users/1/extra"} {
-		t.Run(p, func(t *testing.T) {
-			rec := do(t, mux, http.MethodGet, p)
-			if rec.Code != http.StatusNotFound {
-				t.Fatalf("status = %d, wanted 404", rec.Code)
-			}
-			if ct := rec.Header().Get("Content-Type"); ct != "application/problem+json" {
-				t.Errorf("Content-Type = %q", ct)
-			}
-		})
-	}
-}
-
-func TestAPIMethodNotAllowedIsKept(t *testing.T) {
-	rec := do(t, newTestMux(t, builtFS()), http.MethodPut, "/v1/users/1")
-
-	if rec.Code != http.StatusMethodNotAllowed {
-		t.Fatalf("status = %d, wanted 405", rec.Code)
-	}
-	if allow := rec.Header().Get("Allow"); !strings.Contains(allow, "PATCH") {
-		t.Errorf("Allow = %q, wanted PATCH listed", allow)
-	}
-}
-
 func TestNotBuiltPage(t *testing.T) {
-	mux := newTestMux(t, fstest.MapFS{".gitkeep": {}})
+	h := newHandler(fstest.MapFS{".gitkeep": {}})
 
 	for _, p := range []string{"/", "/users/42"} {
 		t.Run(p, func(t *testing.T) {
-			rec := do(t, mux, http.MethodGet, p)
+			rec := do(t, h, http.MethodGet, p)
 			if rec.Code != http.StatusOK {
 				t.Fatalf("status = %d, wanted 200", rec.Code)
 			}
@@ -183,7 +145,8 @@ func TestTraversalStaysInDist(t *testing.T) {
 		"dist/index.html": {Data: []byte(indexHTML)},
 	}))
 
-	// Called without the mux, which would otherwise clean the path first.
+	// The mux redirects these to a clean path before they get here; the
+	// handler must hold on its own.
 	for _, target := range []string{
 		"/../go.mod",
 		"/%2e%2e/go.mod",
@@ -199,12 +162,9 @@ func TestTraversalStaysInDist(t *testing.T) {
 	}
 }
 
-func TestEmbeddedBuildRegisters(t *testing.T) {
-	mux := http.NewServeMux()
-	Register(mux)
-
+func TestEmbeddedHandler(t *testing.T) {
 	// Holds with or without a build: either the app or the not-built page.
-	rec := do(t, mux, http.MethodGet, "/")
+	rec := do(t, Handler(), http.MethodGet, "/")
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, wanted 200", rec.Code)
 	}
