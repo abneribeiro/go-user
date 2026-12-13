@@ -143,20 +143,6 @@
   gap: var(--s2);
 }
 
-/* aria-disabled keeps the button focusable; it looks and acts disabled. */
-.pager .btn[aria-disabled="true"] {
-  opacity: 0.55;
-  cursor: not-allowed;
-}
-
-.pager .btn[aria-disabled="true"]:hover {
-  background: var(--surface);
-}
-
-.pager .btn[aria-disabled="true"]:active {
-  transform: none;
-}
-
 @media (max-width: 640px) {
   .users-table,
   .users-table tbody {

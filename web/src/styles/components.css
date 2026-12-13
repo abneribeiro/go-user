@@ -111,6 +111,7 @@
 
 /* button */
 .btn {
+  --btn-hover: var(--surface-2);
   appearance: none;
   display: inline-flex;
   align-items: center;
@@ -132,45 +133,38 @@
   transition: transform var(--press) var(--ease-out);
 }
 
-.btn:hover {
-  background: var(--surface-2);
+.btn:hover:not(:disabled, [aria-disabled="true"]) {
+  background: var(--btn-hover);
 }
 
-.btn:active:not(:disabled) {
+.btn:active:not(:disabled, [aria-disabled="true"]) {
   transform: scale(0.97);
 }
 
-.btn:disabled {
+/* aria-disabled keeps the button focusable; it looks and acts disabled. */
+.btn:disabled,
+.btn[aria-disabled="true"] {
   opacity: 0.55;
   cursor: not-allowed;
 }
 
 .btn-primary {
+  --btn-hover: color-mix(in srgb, var(--accent) 88%, var(--ink));
   background: var(--accent);
   border-color: var(--accent);
   color: var(--accent-ink);
 }
 
-.btn-primary:hover {
-  background: color-mix(in srgb, var(--accent) 88%, var(--ink));
-}
-
 .btn-danger {
+  --btn-hover: var(--danger-soft);
   color: var(--danger);
 }
 
-.btn-danger:hover {
-  background: var(--danger-soft);
-}
-
 .btn-danger-solid {
+  --btn-hover: color-mix(in srgb, var(--danger) 88%, var(--ink));
   background: var(--danger);
   border-color: var(--danger);
   color: var(--surface);
-}
-
-.btn-danger-solid:hover {
-  background: color-mix(in srgb, var(--danger) 88%, var(--ink));
 }
 
 .btn-ghost {
