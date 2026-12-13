@@ -46,6 +46,7 @@ func run() error {
 		ReadTimeout:  cfg.ReadTimeout,
 		WriteTimeout: cfg.WriteTimeout,
 		IdleTimeout:  time.Minute,
+		ErrorLog:     slog.NewLogLogger(lg.Handler(), slog.LevelError),
 	}
 
 	errCh := make(chan error, 1)
