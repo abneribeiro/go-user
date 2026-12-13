@@ -10,6 +10,13 @@ async function loaded() {
   return screen.findByRole("heading", { level: 1 });
 }
 
+// The toast can show before the save button leaves its pending state.
+async function idleSave() {
+  const save = screen.getByRole("button", { name: "Save changes" });
+  await waitFor(() => expect(save).not.toHaveAttribute("aria-busy"));
+  return save;
+}
+
 describe("user detail", () => {
   it("loads the user with its revision and dates", async () => {
     mockFetch({ "GET /v1/users/1": () => versioned(ana) });
@@ -21,7 +28,7 @@ describe("user detail", () => {
     expect(document.querySelector(`time[datetime="${ana.created_at}"]`)).toBeInTheDocument();
     expect(document.querySelector(`time[datetime="${ana.updated_at}"]`)).toHaveAttribute("title", formatDateTime(ana.updated_at));
     expect(screen.getByLabelText("Name")).toHaveValue("Ana");
-    expect(screen.getByRole("button", { name: "Save changes" })).toBeDisabled();
+    expect(await idleSave()).toHaveAttribute("aria-disabled", "true");
     expect(screen.getByText("No changes")).toBeInTheDocument();
   });
 
@@ -50,7 +57,31 @@ describe("user detail", () => {
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Ana Lima");
     expect(screen.getByLabelText("Name")).toHaveValue("Ana Lima");
     expect(screen.getByLabelText("Email")).toHaveValue("ana@example.com");
-    expect(screen.getByRole("button", { name: "Save changes" })).toBeDisabled();
+    expect(await idleSave()).toHaveAttribute("aria-disabled", "true");
+  });
+
+  it("ignores save while nothing changed, and keeps focus on it after saving", async () => {
+    const { sent } = mockFetch({
+      "GET /v1/users/1": () => versioned(ana),
+      "PATCH /v1/users/1": () => versioned({ ...ana, name: "Ana Lima", version: 4 }),
+    });
+    renderApp("/users/1");
+    await loaded();
+    const user = userEvent.setup();
+    const save = screen.getByRole("button", { name: "Save changes" });
+
+    await user.click(save);
+    await user.type(screen.getByLabelText("Email"), "{Enter}");
+    expect(sent("PATCH", "/v1/users/1")).toHaveLength(0);
+
+    await user.type(screen.getByLabelText("Name"), " Lima");
+    await user.click(save);
+    expect(await screen.findByText("Changes saved")).toBeInTheDocument();
+    expect(sent("PATCH", "/v1/users/1")).toHaveLength(1);
+    expect(await idleSave()).toHaveAttribute("aria-disabled", "true");
+    expect(screen.getByText("No changes")).toBeInTheDocument();
+    expect(save).toBeEnabled();
+    expect(save).toHaveFocus();
   });
 
   it("shows the saved name in the list it came from", async () => {
@@ -125,7 +156,7 @@ describe("user detail", () => {
       // The draft survives; the header shows the revision that is current now.
       expect(screen.getByLabelText("Name")).toHaveValue("Ana Lima");
       expect(document.querySelector(".page-head .rev")).toHaveTextContent("rev 4");
-      expect(screen.getByRole("button", { name: "Save changes" })).toBeDisabled();
+      expect(await idleSave()).toHaveAttribute("aria-disabled", "true");
     });
 
     it("keep my changes re-sends only my fields with the new ETag", async () => {
@@ -155,7 +186,7 @@ describe("user detail", () => {
       expect(screen.queryByRole("alert", { name: "Someone else saved this user" })).not.toBeInTheDocument();
       expect(screen.getByLabelText("Name")).toHaveValue("Ana Souza");
       expect(screen.getByLabelText("Email")).toHaveValue("ana.souza@example.com");
-      expect(screen.getByRole("button", { name: "Save changes" })).toBeDisabled();
+      expect(await idleSave()).toHaveAttribute("aria-disabled", "true");
       expect(sent("PATCH", "/v1/users/1")).toHaveLength(1);
     });
 

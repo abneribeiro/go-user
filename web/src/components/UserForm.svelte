@@ -115,7 +115,7 @@
   {#if server.form}<ErrorAlert error={server.form} title={errorTitle} />{/if}
   {@render children?.()}
   <div class="form-actions">
-    <Button type="submit" variant="primary" {pending} disabled={!canSubmit}>{submitLabel}</Button>
+    <Button type="submit" variant="primary" {pending} aria-disabled={!canSubmit}>{submitLabel}</Button>
     {@render secondary?.()}
     {#if status}<span class="form-status muted">{status}</span>{/if}
   </div>

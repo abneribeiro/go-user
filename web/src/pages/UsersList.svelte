@@ -185,8 +185,8 @@
       </label>
       <div class="pager-buttons">
         <!-- aria-disabled, not disabled: focus stays on the button when it reaches an end. -->
-        <Button size="sm" aria-disabled={!hasPrev} onclick={() => hasPrev && go(limit, Math.max(0, offset - limit))}>Previous</Button>
-        <Button size="sm" aria-disabled={!hasNext} onclick={() => hasNext && go(limit, offset + limit)}>Next</Button>
+        <Button size="sm" aria-disabled={!hasPrev} onclick={() => go(limit, Math.max(0, offset - limit))}>Previous</Button>
+        <Button size="sm" aria-disabled={!hasNext} onclick={() => go(limit, offset + limit)}>Next</Button>
       </div>
     </nav>
   {/if}

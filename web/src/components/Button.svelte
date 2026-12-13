@@ -9,18 +9,30 @@
     pending?: boolean;
   }
 
-  let { variant = "default", size = "md", pending = false, class: cls, type = "button", onclick, children, ...rest }: Props = $props();
+  let {
+    variant = "default",
+    size = "md",
+    pending = false,
+    class: cls,
+    type = "button",
+    "aria-disabled": ariaDisabled,
+    onclick,
+    children,
+    ...rest
+  }: Props = $props();
+
+  const inert = $derived(pending || ariaDisabled === true || ariaDisabled === "true");
 </script>
 
-<!-- Pending is aria-disabled, not disabled: disabling the focused button would drop its focus. -->
+<!-- Pending or aria-disabled, not disabled: a disabled button would drop the focus it has. -->
 <button
   {type}
   class={["btn", variant !== "default" && `btn-${variant}`, size === "sm" && "btn-sm", cls]}
-  aria-disabled={pending || undefined}
+  aria-disabled={pending || ariaDisabled}
   aria-busy={pending || undefined}
   {...rest}
   onclick={(e) => {
-    if (pending) e.preventDefault();
+    if (inert) e.preventDefault();
     else onclick?.(e);
   }}
 >
