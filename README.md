@@ -36,7 +36,7 @@ make seed       # optional: ten sample users, safe to run twice
 make web-build  # optional: the ui, embedded on the next make run
 ```
 
-the ui is at [localhost:8080](http://localhost:8080) once built; without a build, `/` says so and the api works as usual. for frontend work, `make web-dev` serves it on [localhost:5173](http://localhost:5173) with hot reload and proxies the api to the `PORT` from `.env` (`8080` by default).
+the ui is at [localhost:8080](http://localhost:8080) once built. for frontend work, see [development](docs/development.md#frontend).
 
 then open [localhost:8080/docs](http://localhost:8080/docs) (scalar) or [localhost:8080/swagger](http://localhost:8080/swagger) (swagger ui). the raw spec is at `/openapi.yaml`.
 

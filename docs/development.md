@@ -16,19 +16,12 @@ make seed                 # ten sample users, safe to run twice
 
 ## **frontend**
 
-needs node 22. the source is in `web/`, a vite and svelte 5 app.
-
-```bash
-make web-dev              # ui on localhost:5173, api calls proxied to $PORT
-make web-build            # writes internal/web/dist, embedded on the next go build
-make web-test             # typecheck, eslint and vitest
-make web-e2e              # playwright, desktop and mobile, against a fake api
-```
+needs node 22. the source is in `web/`, a vite and svelte 5 app; the `web-*` [make targets](#make-targets) install, serve, build and test it.
 
 -   `make run` must be up for `make web-dev`: vite proxies `/v1`, `/healthz`, `/readyz`, `/docs`, `/swagger` and `/openapi.yaml`, so the browser sees one origin, as it does in production
--   `internal/web/dist` is gitignored except for `.gitkeep`, which `go:embed` needs to compile on a clean checkout. without a build, `/` serves a page that says to run `make web-build`
+-   `internal/web/dist` is gitignored except for `.gitkeep`, which `go:embed` needs to compile on a clean checkout
 -   `make web-e2e` starts vite and fakes the api in the browser (`web/e2e/fake-api.ts`, same contract: etags, `412`, `409`), so it needs no database. `make build && ./bin/api`, then `E2E_BASE_URL=http://localhost:$PORT make web-e2e` runs the same flows against postgres, the embedded build and its csp. playwright needs a browser once: `npx --prefix web playwright install chromium --only-shell`
--   `make build` runs `make web-build` first; `make test` and `make lint` are go-only and need no node
+-   `make test` and `make lint` are go-only and need no node
 -   `web/go.mod` declares an empty module on purpose: it keeps `go test ./...` and `go vet ./...` out of `web/node_modules`, where some npm packages ship `.go` files
 
 ## **docker**
@@ -57,10 +50,10 @@ docker compose down -v                             # stop and drop the data
 | `make lint`             | `gofmt` and `go vet`, with and without the integration tag |
 | `make db-up`, `make db-down` | start the database, stop the compose stack      |
 | `make web-install`      | `npm ci` in `web/` on a fresh clone or a lockfile change; the other web targets run it on their own |
-| `make web-dev`          | vite dev server on `:5173`, proxying the api         |
-| `make web-build`        | frontend build into `internal/web/dist`              |
+| `make web-dev`          | vite dev server on `:5173`, proxying the api on `$PORT` |
+| `make web-build`        | frontend build into `internal/web/dist`, embedded by the next go build |
 | `make web-test`         | frontend typecheck, lint and tests                   |
-| `make web-e2e`          | playwright flows in chromium; `E2E_BASE_URL` points them at a real api |
+| `make web-e2e`          | playwright flows in chromium, desktop and mobile     |
 
 ## **testing**
 
