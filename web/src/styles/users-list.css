@@ -1,0 +1,237 @@
+/* Users list (pages/UsersList.svelte). Dense table, stacked list under 640px. */
+
+.users-title {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--s2);
+}
+
+.users-count {
+  font-size: var(--text-md);
+  font-weight: 500;
+  color: var(--muted);
+}
+
+/* While the next page loads, the old one stays put, dimmed. The delay keeps fast loads from flickering. */
+.users-table-wrap {
+  transition: opacity var(--enter) var(--ease-out);
+}
+
+.users-table-wrap[data-stale] {
+  opacity: 0.55;
+  transition-delay: 150ms;
+}
+
+.users-table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  background: var(--surface);
+  border-block: 1px solid var(--line);
+}
+
+.users-table .col-name {
+  width: 32%;
+}
+
+.users-table .col-rev {
+  width: 84px;
+}
+
+.users-table .col-updated {
+  width: 128px;
+}
+
+.users-table .col-actions {
+  width: 88px;
+}
+
+.users-table th {
+  padding: var(--s2) var(--s3);
+  border-bottom: 1px solid var(--line);
+  font-size: var(--text-xs);
+  font-weight: 560;
+  color: var(--muted);
+  text-align: left;
+}
+
+.users-table td {
+  height: 53px; /* 32px monogram + padding + hairline: skeleton and real rows match */
+  padding: var(--s2) var(--s3);
+  border-bottom: 1px solid var(--line);
+  vertical-align: middle;
+}
+
+.users-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+/* No transition on row hover: seen dozens of times a day. */
+.users-table tbody tr:not(.skeleton-row):hover {
+  background: var(--surface-2);
+}
+
+.user-name {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  min-width: 0;
+}
+
+.user-name a {
+  min-width: 0;
+  color: var(--ink);
+  font-weight: 560;
+  text-decoration: none;
+}
+
+.user-name a:hover {
+  color: var(--accent);
+  text-decoration: underline;
+}
+
+.users-table .cell-email {
+  color: var(--muted);
+}
+
+.users-table .cell-updated {
+  color: var(--muted);
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.users-table .cell-actions {
+  text-align: right;
+}
+
+.skeleton-mono {
+  background: var(--line);
+}
+
+/* pagination */
+.pager {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--s3) var(--s5);
+  margin-top: var(--s4);
+  font-size: var(--text-xs);
+  color: var(--muted);
+}
+
+.pager-size {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s2);
+}
+
+.pager-size select {
+  min-height: 30px;
+  padding: 0 var(--s2);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+}
+
+.pager-buttons {
+  margin-left: auto;
+  display: flex;
+  gap: var(--s2);
+}
+
+/* aria-disabled keeps the button focusable; it looks and acts disabled. */
+.pager .btn[aria-disabled="true"] {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.pager .btn[aria-disabled="true"]:hover {
+  background: var(--surface);
+}
+
+.pager .btn[aria-disabled="true"]:active {
+  transform: none;
+}
+
+@media (max-width: 640px) {
+  .users-table,
+  .users-table tbody {
+    display: block;
+  }
+
+  .users-table thead,
+  .users-table colgroup {
+    display: none;
+  }
+
+  .users-table tr {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    grid-template-areas:
+      "name name actions"
+      "email email email"
+      "rev updated updated";
+    align-items: center;
+    gap: var(--s1) var(--s3);
+    padding: var(--s3) var(--s4);
+    border-bottom: 1px solid var(--line);
+  }
+
+  .users-table tbody tr:last-child {
+    border-bottom: 0;
+  }
+
+  .users-table td {
+    min-width: 0;
+    height: auto;
+    padding: 0;
+    border: 0;
+  }
+
+  .users-table .cell-name {
+    grid-area: name;
+  }
+
+  .users-table .cell-actions {
+    grid-area: actions;
+  }
+
+  /* Indent under the monogram (32px + 12px gap). */
+  .users-table .cell-email {
+    grid-area: email;
+    padding-left: 44px;
+  }
+
+  .users-table .cell-rev {
+    grid-area: rev;
+    padding-left: 44px;
+  }
+
+  .users-table .cell-updated {
+    grid-area: updated;
+  }
+
+  .skeleton-row .cell-actions {
+    display: none;
+  }
+
+  .pager-buttons {
+    width: 100%;
+    margin-left: 0;
+  }
+
+  .pager-buttons .btn {
+    flex: 1;
+    min-height: 40px;
+  }
+
+  /* 16px stops ios zooming into the select. */
+  .pager-size select {
+    min-height: 36px;
+    font-size: 16px;
+  }
+}

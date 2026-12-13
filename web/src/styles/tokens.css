@@ -1,0 +1,73 @@
+/* See web/DESIGN.md: one family, cool slate ground, go cyan darkened for contrast. */
+:root {
+  color-scheme: light dark;
+
+  --bg: #f3f5f7;
+  --surface: #ffffff;
+  --surface-2: #f8f9fb;
+  --ink: #141a21;
+  --muted: #5b6672;
+  --line: #dde2e7;
+  --line-strong: #c5ccd4;
+  --accent: #00708c;
+  --accent-ink: #ffffff;
+  --accent-soft: #e3f3f7;
+  --danger: #b3261e;
+  --danger-soft: #fdecea;
+  --warn-bg: #fff6e0;
+  --warn-line: #e9c46a;
+  --ok: #1f7a4d;
+
+  --font: "Instrument Sans Variable", ui-sans-serif, system-ui, sans-serif;
+  --text-xs: 0.8125rem; /* 13 */
+  --text-sm: 0.9375rem; /* 15 */
+  --text-md: 1.125rem; /* 18 */
+  --text-lg: 1.5rem; /* 24 */
+  --text-xl: 2rem; /* 32 */
+
+  --s1: 4px;
+  --s2: 8px;
+  --s3: 12px;
+  --s4: 16px;
+  --s5: 24px;
+  --s6: 32px;
+  --s7: 48px;
+
+  --radius: 6px;
+  --radius-lg: 10px;
+  --shadow-pop: 0 1px 2px rgb(20 26 33 / 0.06), 0 12px 32px -8px rgb(20 26 33 / 0.22);
+
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --press: 120ms;
+  --enter: 180ms;
+
+  --content: 960px;
+  --gutter: 24px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0f1419;
+    --surface: #161c22;
+    --surface-2: #1b222a;
+    --ink: #e6ebf0;
+    --muted: #8b97a3;
+    --line: #26303a;
+    --line-strong: #36424e;
+    --accent: #3cc4e3;
+    --accent-ink: #06222a;
+    --accent-soft: #0f2c35;
+    --danger: #ff8a80;
+    --danger-soft: #3a1714;
+    --warn-bg: #2b2412;
+    --warn-line: #7a6326;
+    --ok: #5fd39a;
+    --shadow-pop: 0 1px 2px rgb(0 0 0 / 0.4), 0 16px 40px -8px rgb(0 0 0 / 0.6);
+  }
+}
+
+@media (max-width: 640px) {
+  :root {
+    --gutter: 16px;
+  }
+}

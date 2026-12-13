@@ -1,0 +1,25 @@
+import { screen } from "@testing-library/svelte";
+import { afterEach, describe, expect, it } from "vitest";
+import { mockFetch, problem, renderApp } from "./test/render";
+
+afterEach(() => vi.unstubAllGlobals());
+
+describe("app shell", () => {
+  it("shows the api as ready", async () => {
+    mockFetch({});
+    renderApp("/");
+    expect(await screen.findByText("API ready")).toBeInTheDocument();
+  });
+
+  it("shows the api as unavailable", async () => {
+    mockFetch({ "GET /readyz": () => problem(503, "Service Unavailable", "database unavailable") });
+    renderApp("/");
+    expect(await screen.findByText("API unavailable")).toBeInTheDocument();
+  });
+
+  it("renders the not-found page for unknown paths", async () => {
+    mockFetch({});
+    renderApp("/nope");
+    expect(await screen.findByText("This page does not exist.")).toBeInTheDocument();
+  });
+});
