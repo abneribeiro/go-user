@@ -2,7 +2,7 @@ import { QueryClient, createMutation, createQuery, keepPreviousData, skipToken, 
 import { ApiError, checkReady, createUser, deleteUser, getUser, listUsers, updateUser, type ListParams } from "./client";
 import type { CreateUserInput, UpdateUserInput, User, Versioned } from "./types";
 
-export const keys = {
+const keys = {
   users: ["users"] as const,
   list: (p: ListParams) => ["users", "list", p.limit, p.offset] as const,
   detail: (id: number | null) => ["users", "detail", id] as const,
@@ -74,7 +74,7 @@ export function useCreateUser() {
   }));
 }
 
-export interface UpdateVars {
+interface UpdateVars {
   id: number;
   patch: UpdateUserInput;
   etag: string;

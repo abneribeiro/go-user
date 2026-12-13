@@ -5,7 +5,7 @@
 // reactivity lives in the two $state fields of Location.
 /* eslint-disable svelte/prefer-svelte-reactivity */
 
-export type Route =
+type Route =
   | { name: "list" }
   | { name: "new" }
   | { name: "detail"; id: string }
