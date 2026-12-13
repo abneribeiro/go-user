@@ -12,21 +12,14 @@ func WithRequestID(ctx context.Context, id string) context.Context {
 	return context.WithValue(ctx, ctxkey{}, id)
 }
 
-func RequestID(ctx context.Context) string {
-	id, _ := ctx.Value(ctxkey{}).(string)
-
-	return id
-}
-
 type handler struct {
 	slog.Handler
 }
 
 func (h handler) Handle(ctx context.Context, r slog.Record) error {
-	if id := RequestID(ctx); id != "" {
+	if id, _ := ctx.Value(ctxkey{}).(string); id != "" {
 		r.AddAttrs(slog.String("request_id", id))
 	}
-
 	return h.Handler.Handle(ctx, r)
 }
 
