@@ -9,15 +9,12 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
-	"time"
 
-	"github.com/abneribeiro/go-user/internal/config"
 	"github.com/abneribeiro/go-user/internal/database/dbtest"
 )
 
 func TestUserLifecycle(t *testing.T) {
-	cfg := config.Config{HandlerTimeout: 5 * time.Second, MaxBodyBytes: 1 << 20}
-	srv := httptest.NewServer(New(Deps{Cfg: cfg, Log: discardLogger(), DB: dbtest.New(t)}))
+	srv := httptest.NewServer(newTestHandler(dbtest.New(t)))
 	defer srv.Close()
 
 	call := func(method, path, body string, headers ...string) *http.Response {

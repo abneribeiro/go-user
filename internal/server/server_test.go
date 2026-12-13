@@ -1,6 +1,7 @@
 package server
 
 import (
+	"database/sql"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -10,12 +11,11 @@ import (
 	"github.com/abneribeiro/go-user/internal/config"
 )
 
-// newTestHandler builds the full chain without a database: only routes that
-// never touch it are exercised here; the rest live in the integration suite.
-func newTestHandler(t *testing.T) http.Handler {
-	t.Helper()
-	cfg := config.Config{HandlerTimeout: time.Second, MaxBodyBytes: 1 << 20}
-	return New(Deps{Cfg: cfg, Log: discardLogger()})
+// newTestHandler builds the full chain on db. Without one, only the routes that
+// never touch it can run; the rest live in the integration suite.
+func newTestHandler(db *sql.DB) http.Handler {
+	cfg := config.Config{HandlerTimeout: 5 * time.Second, MaxBodyBytes: 1 << 20}
+	return New(Deps{Cfg: cfg, Log: discardLogger(), DB: db})
 }
 
 func get(t *testing.T, h http.Handler, target string) *httptest.ResponseRecorder {
@@ -26,7 +26,7 @@ func get(t *testing.T, h http.Handler, target string) *httptest.ResponseRecorder
 }
 
 func TestHealthzThroughFullChain(t *testing.T) {
-	rec := get(t, newTestHandler(t), "/healthz")
+	rec := get(t, newTestHandler(nil), "/healthz")
 
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, wanted 200", rec.Code)
@@ -43,7 +43,7 @@ func TestHealthzThroughFullChain(t *testing.T) {
 }
 
 func TestDocsRoutes(t *testing.T) {
-	h := newTestHandler(t)
+	h := newTestHandler(nil)
 
 	cases := []struct {
 		path, contentType, contains string
@@ -69,7 +69,7 @@ func TestDocsRoutes(t *testing.T) {
 }
 
 func TestSpecDocumentsEveryRoute(t *testing.T) {
-	spec := get(t, newTestHandler(t), "/openapi.yaml").Body.String()
+	spec := get(t, newTestHandler(nil), "/openapi.yaml").Body.String()
 
 	for _, path := range []string{"/healthz:", "/readyz:", "/v1/users:", "/v1/users/{id}:"} {
 		if !strings.Contains(spec, "  "+path) {
@@ -82,7 +82,7 @@ func TestUserRoutesRequireJSON(t *testing.T) {
 	req := httptest.NewRequest(http.MethodPost, "/v1/users", strings.NewReader(`{}`))
 	req.Header.Set("Content-Type", "text/plain")
 	rec := httptest.NewRecorder()
-	newTestHandler(t).ServeHTTP(rec, req)
+	newTestHandler(nil).ServeHTTP(rec, req)
 
 	if rec.Code != http.StatusUnsupportedMediaType {
 		t.Fatalf("status = %d, wanted 415", rec.Code)
@@ -92,7 +92,7 @@ func TestUserRoutesRequireJSON(t *testing.T) {
 // Without a catch-all on the mux, a missing route is a 404 for every method,
 // and a real route keeps its 405, both as problem+json.
 func TestUnmatchedRequestsAreProblems(t *testing.T) {
-	h := newTestHandler(t)
+	h := newTestHandler(nil)
 
 	cases := []struct {
 		method, target string
@@ -130,7 +130,7 @@ func TestUnmatchedRequestsAreProblems(t *testing.T) {
 
 // The frontend owns every other GET and HEAD path, built or not.
 func TestFrontendServesAppRoutes(t *testing.T) {
-	h := newTestHandler(t)
+	h := newTestHandler(nil)
 
 	for _, method := range []string{http.MethodGet, http.MethodHead} {
 		for _, path := range []string{"/", "/users/42", "/users/new"} {

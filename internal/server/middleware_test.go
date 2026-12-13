@@ -32,7 +32,7 @@ func TestWrapperKeepsFlusher(t *testing.T) {
 		controllerWorks = http.NewResponseController(w).Flush() == nil
 	}))
 
-	h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/", nil))
+	get(t, h, "/")
 
 	if !sawFlusher {
 		t.Error("handler does not see http.Flusher through the middleware chain")
@@ -52,7 +52,7 @@ func TestWrapperIsInstalledOnce(t *testing.T) {
 		inner = w
 	}))
 
-	h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/", nil))
+	get(t, h, "/")
 
 	rw, ok := inner.(*responseWriter)
 	if !ok {
@@ -69,8 +69,7 @@ func TestRecoverPanicWritesProblemJSON(t *testing.T) {
 			panic("boom")
 		}))
 
-	rec := httptest.NewRecorder()
-	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/", nil))
+	rec := get(t, h, "/")
 
 	if rec.Code != http.StatusInternalServerError {
 		t.Fatalf("status = %d, wanted 500", rec.Code)
@@ -88,8 +87,7 @@ func TestRecoverPanicAfterHeaderDoesNotWriteAgain(t *testing.T) {
 			panic("boom")
 		}))
 
-	rec := httptest.NewRecorder()
-	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/", nil))
+	rec := get(t, h, "/")
 
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, wanted the 200 that was already sent", rec.Code)
@@ -111,7 +109,7 @@ func TestRecoverPanicRepanicsErrAbortHandler(t *testing.T) {
 			panic(http.ErrAbortHandler)
 		}))
 
-	h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/", nil))
+	get(t, h, "/")
 	t.Fatal("ErrAbortHandler was swallowed")
 }
 
@@ -232,8 +230,7 @@ func TestOversizedBodyIs413(t *testing.T) {
 func TestSecureHeaders(t *testing.T) {
 	h := secureHeaders(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {}))
 
-	rec := httptest.NewRecorder()
-	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/healthz", nil))
+	rec := get(t, h, "/healthz")
 
 	want := map[string]string{
 		"X-Content-Type-Options": "nosniff",
