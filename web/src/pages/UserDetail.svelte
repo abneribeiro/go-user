@@ -108,23 +108,18 @@
   }
 </script>
 
-{#snippet back()}
-  <a href="/" class="back">All users</a>
-{/snippet}
-
 {#snippet missing()}
-  {@render back()}
   <EmptyState title="This user does not exist.">
     <p class="muted">It may have been deleted, or the link is wrong.</p>
     <a href="/">Go to users</a>
   </EmptyState>
 {/snippet}
 
+<a href="/" class="back">All users</a>
 {#if id === null}
   {@render missing()}
 {:else if q.data && base}
   {@const user = q.data.data}
-  {@render back()}
   <header class="page-head user-head">
     <Monogram name={user.name} />
     <div class="user-ident">
@@ -195,12 +190,10 @@
   {#if isApiError(q.error, 404)}
     {@render missing()}
   {:else}
-    {@render back()}
     <ErrorAlert error={q.error} title="Could not load this user" onretry={() => void q.refetch()} />
   {/if}
 {:else}
   <div aria-busy="true" aria-label="Loading user">
-    {@render back()}
     <header class="page-head user-head">
       <span class="monogram" aria-hidden="true"></span>
       <div class="user-ident">
