@@ -355,7 +355,7 @@
   background: rgb(15 20 25 / 0.4);
 }
 
-.dialog p {
+.dialog > p {
   margin-top: var(--s2);
   color: var(--muted);
 }
@@ -365,12 +365,8 @@
   justify-content: flex-end;
 }
 
-.dialog-error {
+.dialog .alert {
   margin-top: var(--s4);
-}
-
-.dialog-error .alert p {
-  color: inherit;
 }
 
 /* toast */

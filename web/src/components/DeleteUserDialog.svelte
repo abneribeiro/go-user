@@ -52,8 +52,6 @@
     </p>
   {/if}
   {#if error}
-    <div class="dialog-error">
-      <ErrorAlert {error} title="Could not delete the user" />
-    </div>
+    <ErrorAlert {error} title="Could not delete the user" />
   {/if}
 </ConfirmDialog>
