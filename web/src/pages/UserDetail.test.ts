@@ -85,6 +85,20 @@ describe("user detail", () => {
     expect(save).toHaveFocus();
   });
 
+  it("discards the draft and keeps focus in the form", async () => {
+    mockFetch({ "GET /v1/users/1": () => versioned(ana) });
+    renderApp("/users/1");
+    await loaded();
+    const user = userEvent.setup();
+
+    await user.type(screen.getByLabelText("Name"), " Lima");
+    await user.click(screen.getByRole("button", { name: "Discard changes" }));
+
+    expect(screen.getByLabelText("Name")).toHaveValue("Ana");
+    expect(screen.queryByRole("button", { name: "Discard changes" })).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole("heading", { name: "Edit" })).toHaveFocus());
+  });
+
   it("shows the saved name in the list it came from", async () => {
     const db = { users: [ana] };
     mockFetch({
@@ -166,6 +180,7 @@ describe("user detail", () => {
 
       await user.click(screen.getByRole("button", { name: "Keep my changes" }));
       expect(await screen.findByText("Changes saved")).toBeInTheDocument();
+      expect(screen.getByRole("heading", { name: "Edit" })).toHaveFocus();
 
       const patches = sent("PATCH", "/v1/users/1");
       expect(patches).toHaveLength(2);
@@ -185,6 +200,7 @@ describe("user detail", () => {
       await user.click(screen.getByRole("button", { name: "Use their version" }));
 
       expect(screen.queryByRole("alert", { name: "Someone else saved this user" })).not.toBeInTheDocument();
+      await waitFor(() => expect(screen.getByRole("heading", { name: "Edit" })).toHaveFocus());
       expect(screen.getByLabelText("Name")).toHaveValue("Ana Souza");
       expect(screen.getByLabelText("Email")).toHaveValue("ana.souza@example.com");
       expect(await idleSave()).toHaveAttribute("aria-disabled", "true");

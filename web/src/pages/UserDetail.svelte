@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tick } from "svelte";
   import "../styles/user-form.css";
   import { isApiError } from "../api/client";
   import { useUpdateUser, useUser } from "../api/queries";
@@ -45,6 +46,7 @@
   let resolving = $state(false);
   let resolveError = $state.raw<unknown>(null);
   let confirming = $state(false);
+  let editHeading: HTMLHeadingElement | undefined = $state();
 
   const base = $derived(edit?.base ?? q.data);
   const draft = $derived(edit?.draft ?? (q.data ? toDraft(q.data.data) : { name: "", email: "" }));
@@ -88,6 +90,7 @@
     const patch = diff(toDraft(theirs.data), merged);
     conflict = null;
     update.reset();
+    void refocus();
     if (Object.keys(patch).length === 0) {
       edit = null;
       toast("Their version already has your changes");
@@ -101,12 +104,20 @@
     conflict = null;
     edit = null;
     update.reset();
+    void refocus();
   }
 
   function discard() {
     edit = null;
     update.reset();
     resolveError = null;
+    void refocus();
+  }
+
+  // The button just pressed is gone: keep focus in the form, not on <body>.
+  async function refocus() {
+    await tick();
+    editHeading?.focus();
   }
 </script>
 
@@ -152,7 +163,7 @@
   </dl>
 
   <section class="user-edit" aria-labelledby={editTitleId}>
-    <h2 id={editTitleId}>Edit</h2>
+    <h2 id={editTitleId} bind:this={editHeading} tabindex="-1">Edit</h2>
     <UserForm
       value={draft}
       onchange={(next) => (edit = { base, draft: next })}
