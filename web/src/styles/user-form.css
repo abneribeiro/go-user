@@ -2,7 +2,6 @@
 
 /* header: monogram, name and email, the revision mark */
 .user-head {
-  align-items: center;
   flex-wrap: nowrap;
 }
 
@@ -92,12 +91,7 @@
   background: var(--warn-bg);
 }
 
-.conflict:focus-visible {
-  outline-offset: 2px;
-}
-
 .conflict h3 {
-  margin: 0;
   font-size: var(--text-sm);
   font-weight: 620;
 }

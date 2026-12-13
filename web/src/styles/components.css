@@ -223,9 +223,8 @@
   border-radius: var(--radius);
   background: var(--surface);
   color: var(--ink);
-  /* 16px keeps ios from zooming on focus */
   font: inherit;
-  font-size: max(16px, var(--text-sm));
+  font-size: max(16px, var(--text-sm)); /* 16px keeps ios from zooming on focus */
 }
 
 .field input:focus-visible {
@@ -270,6 +269,10 @@
   margin-top: var(--s1);
   font-size: var(--text-xs);
   color: var(--muted);
+}
+
+.alert-retry {
+  margin-top: var(--s3);
 }
 
 /* revision mark: the one element with weight (DESIGN.md) */
@@ -405,8 +408,4 @@
     opacity: 0;
     transform: translateY(8px);
   }
-}
-
-.alert-retry {
-  margin-top: var(--s3);
 }
