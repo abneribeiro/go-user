@@ -402,10 +402,6 @@
   animation: toast-in 240ms var(--ease-out);
 }
 
-.toast[data-tone="error"] {
-  border-left: 3px solid var(--danger);
-}
-
 @keyframes toast-in {
   from {
     opacity: 0;
