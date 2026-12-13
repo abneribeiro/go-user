@@ -52,7 +52,5 @@ web-test: web/node_modules
 	npm --prefix web run lint
 	npm --prefix web test
 
-# Browser tests against a fake api; E2E_BASE_URL=http://localhost:$$PORT runs
-# them against a real api serving the embedded build instead.
 web-e2e: web/node_modules
 	npm --prefix web run e2e
