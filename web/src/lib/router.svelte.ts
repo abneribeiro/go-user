@@ -67,6 +67,8 @@ export function startRouter(): () => void {
     if (url.origin !== window.location.origin) return;
     // Paths the app does not own (/docs, /swagger, the api) load from the server.
     if (match(url.pathname).name === "not-found") return;
+    // Same page, new hash: the browser scrolls to it, and navigate would not.
+    if (url.hash && url.pathname === window.location.pathname && url.search === window.location.search) return;
     e.preventDefault();
     navigate(url.pathname + url.search + url.hash);
   };
