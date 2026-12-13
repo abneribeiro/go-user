@@ -1,6 +1,3 @@
-// A small History API router: three routes do not need a library. The go
-// server answers any of these paths with index.html.
-//
 // URL and URLSearchParams below are throwaway values read once, never state:
 // reactivity lives in the two $state fields of Location.
 /* eslint-disable svelte/prefer-svelte-reactivity */

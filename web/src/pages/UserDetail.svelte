@@ -21,7 +21,6 @@
   import { useToast } from "../lib/toast.svelte";
   import { diff, type UserDraft } from "../lib/validation";
 
-  // Routes re-creates this page per id, so no draft or conflict carries over.
   let { id: raw }: { id: string } = $props();
 
   const id = $derived(parseIntParam(raw, 1));

@@ -120,7 +120,6 @@ export async function deleteUser(id: number): Promise<void> {
   await request<void>(userPath(id), { method: "DELETE" });
 }
 
-/** true when the api and its database answer. */
 export async function checkReady(signal?: AbortSignal): Promise<boolean> {
   try {
     await request<{ status: string }>("/readyz", { signal });
