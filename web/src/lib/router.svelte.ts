@@ -1,5 +1,5 @@
 // A small History API router: three routes do not need a library. The go
-// SPA fallback (internal/web) serves index.html for any of these paths.
+// server answers any of these paths with index.html.
 //
 // URL and URLSearchParams below are throwaway values read once, never state:
 // reactivity lives in the two $state fields of Location.
@@ -16,7 +16,8 @@ export function match(pathname: string): Route {
   if (path === "/") return { name: "list" };
   if (path === "/users/new") return { name: "new" };
   const m = /^\/users\/([^/]+)$/.exec(path);
-  if (m?.[1]) return { name: "detail", id: decodeURIComponent(m[1]) };
+  // Not decoded: an id is digits only, and a malformed escape would throw.
+  if (m?.[1]) return { name: "detail", id: m[1] };
   return { name: "not-found" };
 }
 

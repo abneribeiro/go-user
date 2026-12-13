@@ -22,4 +22,11 @@ describe("app shell", () => {
     renderApp("/nope");
     expect(await screen.findByText("This page does not exist.")).toBeInTheDocument();
   });
+
+  it("shows a malformed user path as a missing user, without a request", async () => {
+    const { calls } = mockFetch({});
+    renderApp("/users/%E0%A4%A");
+    expect(await screen.findByText("This user does not exist.")).toBeInTheDocument();
+    expect(calls).toHaveLength(0);
+  });
 });
