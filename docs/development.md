@@ -56,7 +56,7 @@ docker compose down -v                             # stop and drop the data
 | `make test-integration` | repository and the full http flow against postgres   |
 | `make lint`             | `gofmt` and `go vet`, with and without the integration tag |
 | `make db-up`, `make db-down` | start the database, stop the compose stack      |
-| `make web-install`      | `npm ci` in `web/`; the other web targets run it once on their own |
+| `make web-install`      | `npm ci` in `web/` on a fresh clone or a lockfile change; the other web targets run it on their own |
 | `make web-dev`          | vite dev server on `:5173`, proxying the api         |
 | `make web-build`        | frontend build into `internal/web/dist`              |
 | `make web-test`         | frontend typecheck, lint and tests                   |

@@ -34,8 +34,7 @@ db-up:
 db-down:
 	docker compose down
 
-web-install:
-	npm --prefix web ci
+web-install: web/node_modules
 
 # A fresh clone installs once; a lockfile change reinstalls.
 web/node_modules: web/package.json web/package-lock.json
