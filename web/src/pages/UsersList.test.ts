@@ -236,7 +236,9 @@ describe("UsersList", () => {
 
     await user.click(within(dialog).getByRole("button", { name: "Delete user" }));
 
-    expect(await screen.findByText("User deleted")).toBeInTheDocument();
+    const status = screen.getByRole("status");
+    expect(status).toHaveAttribute("aria-live", "polite");
+    expect(await within(status).findByText("User deleted")).toBeInTheDocument();
     expect(calls.some((r) => r.method === "DELETE" && new URL(r.url).pathname === "/v1/users/3")).toBe(true);
     await waitFor(() => expect(screen.queryByRole("link", { name: "Ana Souza" })).not.toBeInTheDocument());
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();

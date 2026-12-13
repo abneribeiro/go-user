@@ -4,8 +4,8 @@
   let { toaster }: { toaster: Toaster } = $props();
 </script>
 
-<ul class="toasts" aria-live="polite" role="status">
+<div class="toasts" role="status" aria-live="polite">
   {#each toaster.items as t (t.id)}
-    <li class="toast">{t.text}</li>
+    <p class="toast">{t.text}</p>
   {/each}
-</ul>
+</div>
