@@ -33,6 +33,11 @@
     e.preventDefault();
     if (!pending) oncancel();
   }}
+  onclose={() => {
+    // Chrome closes a modal without a cancelable cancel event on a second
+    // Escape: follow it, or the parent still thinks the dialog is open.
+    if (open) oncancel();
+  }}
 >
   <h2 id={titleId}>{title}</h2>
   {@render children?.()}

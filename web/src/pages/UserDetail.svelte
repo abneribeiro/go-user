@@ -219,7 +219,8 @@
     onconfirm={() => confirmDelete(user.id)}
     oncancel={() => {
       confirming = false;
-      remove.reset();
+      // A reset would drop the callbacks of a delete still on its way.
+      if (!remove.isPending) remove.reset();
     }}
   >
     <p>

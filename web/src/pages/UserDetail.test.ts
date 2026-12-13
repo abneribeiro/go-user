@@ -206,6 +206,46 @@ describe("user detail", () => {
     expect(await screen.findByText("This user was already deleted")).toBeInTheDocument();
   });
 
+  // Chrome closes a modal without a cancelable cancel event on a second
+  // Escape; the page must notice, or the next click cannot reopen it.
+  it("reopens the dialog after the browser closes it", async () => {
+    mockFetch({ "GET /v1/users/1": () => versioned(ana) });
+    renderApp("/users/1");
+    await loaded();
+    const user = userEvent.setup();
+
+    await user.click(screen.getByRole("button", { name: "Delete user" }));
+    const dialog = document.querySelector("dialog")!;
+    await waitFor(() => expect(dialog).toHaveAttribute("open"));
+    dialog.close();
+    await waitFor(() => expect(dialog).not.toHaveAttribute("open"));
+
+    await user.click(screen.getByRole("button", { name: "Delete user" }));
+    await waitFor(() => expect(dialog).toHaveAttribute("open"));
+  });
+
+  it("finishes a delete the browser closed the dialog on", async () => {
+    let finish!: (r: Response) => void;
+    mockFetch({
+      "GET /v1/users/1": () => versioned(ana),
+      "DELETE /v1/users/1": () => new Promise<Response>((resolve) => (finish = resolve)),
+      "GET /v1/users": () => json({ items: [], total: 0, limit: 20, offset: 0 }),
+    });
+    renderApp("/users/1");
+    await loaded();
+    const user = userEvent.setup();
+
+    await user.click(screen.getByRole("button", { name: "Delete user" }));
+    const dialog = await screen.findByRole("dialog", { name: "Delete this user?" });
+    await user.click(within(dialog).getByRole("button", { name: "Delete user" }));
+    await waitFor(() => expect(finish).toBeDefined());
+    (dialog as HTMLDialogElement).close();
+    finish(new Response(null, { status: 204 }));
+
+    await waitFor(() => expect(currentUrl()).toBe("/"));
+    expect(await screen.findByText("User deleted")).toBeInTheDocument();
+  });
+
   it("shows the not-found state on 404", async () => {
     mockFetch({ "GET /v1/users/42": () => problem(404, "Not Found", "user not found") });
     renderApp("/users/42");

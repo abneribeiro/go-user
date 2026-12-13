@@ -255,6 +255,22 @@ describe("UsersList", () => {
     expect(calls.some((r) => r.method === "DELETE")).toBe(false);
   });
 
+  it("reopens the dialog after the browser closes it", async () => {
+    const user = userEvent.setup();
+    mockFetch({ "GET /v1/users": listFrom({ users: makeUsers(3) }) });
+    renderApp("/");
+
+    const remove = await screen.findByRole("button", { name: "Delete Ana Souza" });
+    await user.click(remove);
+    const dialog = document.querySelector("dialog")!;
+    await waitFor(() => expect(dialog).toHaveAttribute("open"));
+    dialog.close();
+    await waitFor(() => expect(dialog).not.toHaveAttribute("open"));
+
+    await user.click(remove);
+    await waitFor(() => expect(dialog).toHaveAttribute("open"));
+  });
+
   it("tells the user when it was already deleted", async () => {
     const user = userEvent.setup();
     const db = { users: makeUsers(3) };
