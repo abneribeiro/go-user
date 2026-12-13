@@ -156,8 +156,8 @@ func TestFrontendServesAppRoutes(t *testing.T) {
 				if rec.Code != http.StatusOK {
 					t.Fatalf("status = %d, wanted 200", rec.Code)
 				}
-				if ct := rec.Header().Get("Content-Type"); !strings.HasPrefix(ct, "text/html") {
-					t.Fatalf("Content-Type = %q, wanted text/html", ct)
+				if ct := rec.Header().Get("Content-Type"); ct != "text/html; charset=utf-8" {
+					t.Fatalf("Content-Type = %q, wanted text/html; charset=utf-8", ct)
 				}
 				if rec.Header().Get("Content-Security-Policy") == "" {
 					t.Error("Content-Security-Policy missing")

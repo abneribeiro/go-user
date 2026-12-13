@@ -162,17 +162,6 @@ func TestTraversalStaysInDist(t *testing.T) {
 	}
 }
 
-func TestEmbeddedHandler(t *testing.T) {
-	// Holds with or without a build: either the app or the not-built page.
-	rec := do(t, Handler(), http.MethodGet, "/")
-	if rec.Code != http.StatusOK {
-		t.Fatalf("status = %d, wanted 200", rec.Code)
-	}
-	if ct := rec.Header().Get("Content-Type"); ct != "text/html; charset=utf-8" {
-		t.Errorf("Content-Type = %q", ct)
-	}
-}
-
 func mustSub(t *testing.T, fsys fs.FS) fs.FS {
 	t.Helper()
 	sub, err := fs.Sub(fsys, "dist")
