@@ -35,7 +35,7 @@ docker compose down -v                             # stop and drop the data
 -   the build stage cross-compiles on the host platform, so multi-arch builds need no emulation
 -   a `node:22-alpine` stage builds the frontend, also on the host platform, and its `internal/web/dist` is copied into the go stage before `go build`
 -   go modules and the build cache live in buildkit cache mounts: a code change recompiles only what changed, a docs change rebuilds nothing
--   the final image is `distroless/static:nonroot` with two static binaries, `/api` and `/seed`, at around 30mb
+-   the final image is `distroless/static-debian12:nonroot` with two static binaries, `/api` and `/seed`, at around 30mb
 
 ## **make targets**
 
