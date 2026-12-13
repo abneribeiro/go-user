@@ -132,9 +132,13 @@ func recoverPanic(log *slog.Logger) func(http.Handler) http.Handler {
 					panic(v)
 				}
 
+				stack := debug.Stack()
+				if p, ok := v.(handlerPanic); ok {
+					v, stack = p.value, p.stack
+				}
 				log.ErrorContext(r.Context(), "panic",
 					slog.Any("value", v),
-					slog.String("stack", string(debug.Stack())))
+					slog.String("stack", string(stack)))
 
 				if rw.wroteHeader {
 					return
@@ -145,6 +149,27 @@ func recoverPanic(log *slog.Logger) func(http.Handler) http.Handler {
 			next.ServeHTTP(rw, r)
 		})
 	}
+}
+
+type handlerPanic struct {
+	value any
+	stack []byte
+}
+
+// keepStack attaches the stack to a panic before TimeoutHandler, which runs the
+// handler in another goroutine, panics again with the bare value.
+func keepStack(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		defer func() {
+			if v := recover(); v != nil {
+				if v != http.ErrAbortHandler {
+					v = handlerPanic{value: v, stack: debug.Stack()}
+				}
+				panic(v)
+			}
+		}()
+		next.ServeHTTP(w, r)
+	})
 }
 
 func secureHeaders(next http.Handler) http.Handler {

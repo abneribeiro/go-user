@@ -37,8 +37,9 @@ func New(d Deps) http.Handler {
 	docs.Register(mux)
 	user.NewHandler(user.NewPostgresRepository(d.DB), d.Log).RegisterRoutes(mux)
 
+	var h http.Handler = keepStack(fallback(mux, web.Handler()))
 	// TimeoutHandler buffers responses and sends its body as text/plain.
-	var h http.Handler = http.TimeoutHandler(fallback(mux, web.Handler()), d.Cfg.HandlerTimeout,
+	h = http.TimeoutHandler(h, d.Cfg.HandlerTimeout,
 		problem.Body(http.StatusServiceUnavailable, "the request took too long"))
 	h = requireJSON(h)
 	h = maxBytes(d.Cfg.MaxBodyBytes)(h)

@@ -95,6 +95,24 @@ func TestRecoverPanicAfterHeaderDoesNotWriteAgain(t *testing.T) {
 	}
 }
 
+func TestRecoverPanicLogsWhereTheHandlerPanicked(t *testing.T) {
+	var logs bytes.Buffer
+	h := recoverPanic(slog.New(slog.NewTextHandler(&logs, nil)))(
+		http.TimeoutHandler(keepStack(http.HandlerFunc(panicking)), time.Second, ""))
+
+	if rec := get(t, h, "/"); rec.Code != http.StatusInternalServerError {
+		t.Fatalf("status = %d, wanted 500", rec.Code)
+	}
+	if !strings.Contains(logs.String(), "value=boom") {
+		t.Errorf("the log lacks the panic value: %s", logs.String())
+	}
+	if !strings.Contains(logs.String(), "server.panicking(") {
+		t.Errorf("the logged stack lacks the handler that panicked: %s", logs.String())
+	}
+}
+
+func panicking(http.ResponseWriter, *http.Request) { panic("boom") }
+
 func TestRecoverPanicRepanicsErrAbortHandler(t *testing.T) {
 	defer func() {
 		if v := recover(); v != http.ErrAbortHandler {
@@ -102,10 +120,10 @@ func TestRecoverPanicRepanicsErrAbortHandler(t *testing.T) {
 		}
 	}()
 
-	h := recoverPanic(discardLogger())(http.HandlerFunc(
+	h := recoverPanic(discardLogger())(keepStack(http.HandlerFunc(
 		func(w http.ResponseWriter, r *http.Request) {
 			panic(http.ErrAbortHandler)
-		}))
+		})))
 
 	get(t, h, "/")
 	t.Fatal("ErrAbortHandler was swallowed")
