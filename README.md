@@ -62,7 +62,7 @@ details on the integration database and ci are in [development](docs/development
 ## **docs**
 
 -   [api reference and configuration](docs/api.md)
--   [architecture](docs/architecture.md): layout, request lifecycle, errors and persistence
+-   [architecture](docs/architecture.md): layout, request lifecycle, frontend, errors and persistence
 -   [development](docs/development.md): local setup, frontend, docker, testing and ci
 -   the design decisions behind this code (native routing, hand-written middleware, embedded migrations, `problem+json`) are walked through in [building a rest api in go without frameworks](https://www.abneribeiro.com/go-crud)
 
