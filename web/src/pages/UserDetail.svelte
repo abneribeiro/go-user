@@ -60,9 +60,11 @@
     update.mutate(
       { id: userId, patch, etag: from.etag },
       {
-        onSuccess: () => {
-          // The hook wrote the saved user and its new ETag to the cache.
-          edit = null;
+        onSuccess: (saved) => {
+          // The hook wrote the saved user and its new ETag to the cache. What
+          // was typed while the save ran stays, on top of the saved version.
+          const typed = edit?.draft;
+          edit = typed && Object.keys(diff(toDraft(saved.data), typed)).length > 0 ? { base: saved, draft: typed } : null;
           toast("Changes saved");
         },
         onError: (err) => {

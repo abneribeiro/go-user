@@ -85,6 +85,30 @@ describe("user detail", () => {
     expect(save).toHaveFocus();
   });
 
+  it("keeps what was typed while a save ran", async () => {
+    let finish!: (r: Response) => void;
+    const { sent } = mockFetch({
+      "GET /v1/users/1": () => versioned(ana),
+      "PATCH /v1/users/1": () => new Promise<Response>((resolve) => (finish = resolve)),
+    });
+    renderApp("/users/1");
+    await loaded();
+    const user = userEvent.setup();
+
+    await user.type(screen.getByLabelText("Name"), " Lima");
+    await user.click(screen.getByRole("button", { name: "Save changes" }));
+    await waitFor(() => expect(finish).toBeDefined());
+    await user.clear(screen.getByLabelText("Email"));
+    await user.type(screen.getByLabelText("Email"), "lima@example.com");
+    finish(versioned({ ...ana, name: "Ana Lima", version: 4 }));
+
+    expect(await screen.findByText("Changes saved")).toBeInTheDocument();
+    expect(screen.getByLabelText("Name")).toHaveValue("Ana Lima");
+    expect(screen.getByLabelText("Email")).toHaveValue("lima@example.com");
+    expect(screen.getByRole("button", { name: "Discard changes" })).toBeInTheDocument();
+    expect(sent("PATCH", "/v1/users/1")).toHaveLength(1);
+  });
+
   it("discards the draft and keeps focus in the form", async () => {
     mockFetch({ "GET /v1/users/1": () => versioned(ana) });
     renderApp("/users/1");
