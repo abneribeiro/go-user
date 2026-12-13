@@ -13,15 +13,18 @@ func TestLogsCarryTheRequestID(t *testing.T) {
 	log := slog.New(handler{slog.NewJSONHandler(&buf, nil)})
 	ctx := WithRequestID(context.Background(), "abc")
 
-	for name, l := range map[string]*slog.Logger{
-		"logger":    log,
-		"With":      log.With("k", "v"),
-		"WithGroup": log.WithGroup("g"),
+	for name, c := range map[string]struct {
+		l    *slog.Logger
+		want string
+	}{
+		"logger":    {log, `"msg":"hello","request_id":"abc"}`},
+		"With":      {log.With("k", "v"), `"msg":"hello","k":"v","request_id":"abc"}`},
+		"WithGroup": {log.WithGroup("g"), `"msg":"hello","g":{"request_id":"abc"}}`},
 	} {
 		buf.Reset()
-		l.InfoContext(ctx, "hello")
-		if !strings.Contains(buf.String(), `"request_id":"abc"`) {
-			t.Errorf("%s: no request id in %s", name, buf.String())
+		c.l.InfoContext(ctx, "hello")
+		if !strings.HasSuffix(strings.TrimSpace(buf.String()), c.want) {
+			t.Errorf("%s: got %s, wanted it to end in %s", name, buf.String(), c.want)
 		}
 	}
 }

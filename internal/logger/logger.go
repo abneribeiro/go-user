@@ -24,7 +24,8 @@ func (h handler) Handle(ctx context.Context, r slog.Record) error {
 }
 
 // WithAttrs and WithGroup keep the wrapper, or a logger from With would log
-// without the request id.
+// without the request id. Under WithGroup the id lands inside the group, as
+// every attribute of the record does.
 func (h handler) WithAttrs(attrs []slog.Attr) slog.Handler {
 	return handler{h.Handler.WithAttrs(attrs)}
 }
