@@ -2,9 +2,8 @@
 .github
 .env
 bin/
-docs/
 initdb/
-*.md
+**/*.md
 coverage.*
 
 # the web stage installs and builds from source; never send local output
