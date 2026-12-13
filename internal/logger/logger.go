@@ -30,6 +30,16 @@ func (h handler) Handle(ctx context.Context, r slog.Record) error {
 	return h.Handler.Handle(ctx, r)
 }
 
+// WithAttrs and WithGroup keep the wrapper, or a logger from With would log
+// without the request id.
+func (h handler) WithAttrs(attrs []slog.Attr) slog.Handler {
+	return handler{h.Handler.WithAttrs(attrs)}
+}
+
+func (h handler) WithGroup(name string) slog.Handler {
+	return handler{h.Handler.WithGroup(name)}
+}
+
 func New(env string) *slog.Logger {
 	var base slog.Handler = slog.NewTextHandler(os.Stdout, nil)
 	if env == "production" {
