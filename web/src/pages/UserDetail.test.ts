@@ -53,6 +53,32 @@ describe("user detail", () => {
     expect(screen.getByRole("button", { name: "Save changes" })).toBeDisabled();
   });
 
+  it("shows the saved name in the list it came from", async () => {
+    const db = { users: [ana] };
+    mockFetch({
+      "GET /v1/users": listFrom(db),
+      "GET /v1/users/1": () => versioned(db.users[0]!),
+      "PATCH /v1/users/1": () => {
+        db.users = [{ ...ana, name: "Ana Lima", version: 4 }];
+        return versioned(db.users[0]!);
+      },
+    });
+    const { client } = renderApp("/");
+    // As with the app's stale time, a list read moments ago is reused unless marked stale.
+    client.setDefaultOptions({ queries: { retry: false, staleTime: Infinity } });
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("link", { name: "Ana" }));
+    await loaded();
+
+    await user.clear(screen.getByLabelText("Name"));
+    await user.type(screen.getByLabelText("Name"), "Ana Lima");
+    await user.click(screen.getByRole("button", { name: "Save changes" }));
+    await screen.findByText("Changes saved");
+    await user.click(screen.getByRole("link", { name: "All users" }));
+
+    expect(await screen.findByRole("link", { name: "Ana Lima" })).toBeInTheDocument();
+  });
+
   describe("on 412", () => {
     // They changed both fields to rev 4 while we were editing the name.
     const theirs: User = { ...ana, name: "Ana Souza", email: "ana.souza@example.com", version: 4 };

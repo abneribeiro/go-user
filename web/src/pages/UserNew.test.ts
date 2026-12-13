@@ -1,7 +1,7 @@
 import { screen, waitFor } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
-import { ana } from "../test/fixtures";
+import { ana, makeUsers } from "../test/fixtures";
 import { currentUrl, listFrom, mockFetch, problem, renderApp, versioned } from "../test/render";
 
 const created = { ...ana, id: 7, name: "Ana Lima", version: 1 };
@@ -28,6 +28,30 @@ describe("new user", () => {
     expect(await sent("POST", "/v1/users")[0]!.json()).toEqual({ name: "Ana Lima", email: "ana@example.com" });
     expect(await screen.findByText("User created")).toBeInTheDocument();
     expect(await screen.findByRole("heading", { level: 1, name: "Ana Lima" })).toBeInTheDocument();
+  });
+
+  it("shows the new user in the list it came from", async () => {
+    const db = { users: makeUsers(2) };
+    mockFetch({
+      "GET /v1/users": listFrom(db),
+      "POST /v1/users": () => {
+        db.users.unshift(created);
+        return versioned(created, 201);
+      },
+      "GET /v1/users/7": () => versioned(created),
+    });
+    const { client } = renderApp("/");
+    // As with the app's stale time, a list read moments ago is reused unless marked stale.
+    client.setDefaultOptions({ queries: { retry: false, staleTime: Infinity } });
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("link", { name: "New user" }));
+
+    await fill("Ana Lima", "ana@example.com");
+    await user.click(screen.getByRole("button", { name: "Create user" }));
+    await waitFor(() => expect(currentUrl()).toBe("/users/7"));
+    await user.click(screen.getByRole("link", { name: "All users" }));
+
+    expect(await screen.findByRole("link", { name: "Ana Lima" })).toBeInTheDocument();
   });
 
   it("submits with enter", async () => {
