@@ -1,17 +1,9 @@
 import type { Page, Route } from "@playwright/test";
+import type { CreateUserInput, UpdateUserInput, User } from "../src/api/types";
 
 // An in-memory stand-in for the go api with the same contract: ordering,
 // envelope, ETag/If-Match (428, 412), duplicates (409), problem+json errors.
 // Only used when no real api is given (see playwright.config.ts).
-
-interface User {
-  id: number;
-  name: string;
-  email: string;
-  version: number;
-  created_at: string;
-  updated_at: string;
-}
 
 export class FakeApi {
   users = new Map<number, User>();
@@ -66,7 +58,7 @@ export class FakeApi {
       return r.fulfill({ json: { items: all.slice(offset, offset + limit), total: all.length, limit, offset } });
     }
     if (id === null && req.method() === "POST") {
-      const body = req.postDataJSON() as { name: string; email: string };
+      const body = req.postDataJSON() as CreateUserInput;
       const name = body.name.trim();
       const email = body.email.trim().toLowerCase();
       if (this.#duplicate(email)) return this.#problem(r, 409, "Conflict", "user already exists");
@@ -88,7 +80,7 @@ export class FakeApi {
         if (ifMatch !== `"${u.version}"`) {
           return this.#problem(r, 412, "Precondition Failed", "the user changed since you read it: GET it again and retry with the new ETag");
         }
-        const body = req.postDataJSON() as { name?: string; email?: string };
+        const body = req.postDataJSON() as UpdateUserInput;
         const email = body.email?.trim().toLowerCase();
         if (email && this.#duplicate(email, u.id)) return this.#problem(r, 409, "Conflict", "user already exists");
         this.touch(u.id, { ...(body.name !== undefined && { name: body.name.trim() }), ...(email && { email }) });
