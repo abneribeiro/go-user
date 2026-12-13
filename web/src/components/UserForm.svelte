@@ -19,11 +19,9 @@
     /** The last api error; field errors are mapped onto the inputs. */
     error?: unknown;
     errorTitle?: string;
-    /** false disables the submit button (for example when nothing changed). */
     canSubmit?: boolean;
     /** Quiet text next to the actions, such as "No changes". */
     status?: string | null;
-    /** Extra actions after the submit button. */
     secondary?: Snippet;
     /** Rendered between the fields and the actions. */
     children?: Snippet;
@@ -47,7 +45,6 @@
 
   const inputs: Partial<Record<Key, HTMLInputElement>> = $state({});
 
-  /** "42 of 50 characters", only once the value gets close to the limit. */
   function counter(v: string, max: number): string | undefined {
     const n = runes(v.trim());
     return n >= max - 10 ? `${n} of ${max} characters` : undefined;

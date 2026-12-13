@@ -25,7 +25,7 @@ export const formatCount = (n: number) => new Intl.NumberFormat().format(n);
 /** Up to two initials for the monogram. */
 export function initials(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean);
-  // Spread by code point, so an emoji or accented initial stays whole.
+  // By code point, so an emoji initial is not cut in half.
   const head = (s: string | undefined) => (s ? ([...s][0] ?? "") : "");
   const first = head(parts[0]) || "?";
   const last = parts.length > 1 ? head(parts[parts.length - 1]) : "";

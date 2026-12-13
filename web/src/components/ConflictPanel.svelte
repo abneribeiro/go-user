@@ -36,7 +36,7 @@
 
   const theirs = $derived(conflict.theirs.data);
 
-  // Announce and move to the panel when it appears.
+  // Move focus to the panel so it is read out, and again if a new conflict replaces this one.
   $effect(() => {
     void conflict;
     panel?.focus();

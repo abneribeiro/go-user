@@ -10,7 +10,6 @@
 
   let { error, title, onretry }: Props = $props();
 
-  // Shows what the api said, plus the request id to find it in the server log.
   const api = $derived(isApiError(error) ? error : null);
   const heading = $derived(title ?? api?.title ?? "Something went wrong");
   const detail = $derived(api ? api.detail : error instanceof Error ? error.message : undefined);

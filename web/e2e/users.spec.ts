@@ -1,7 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { FakeApi } from "./fake-api";
 
-// Runs against the fake api by default, or the real one with E2E_BASE_URL.
 // Emails carry a per-run suffix so a real database can be reused.
 const real = !!process.env.E2E_BASE_URL;
 const run = Date.now().toString(36);

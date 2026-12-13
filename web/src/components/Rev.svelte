@@ -1,5 +1,4 @@
 <script lang="ts">
-  /** The revision mark: the user's version, which the ETag carries. */
   let { version }: { version: number } = $props();
 </script>
 
