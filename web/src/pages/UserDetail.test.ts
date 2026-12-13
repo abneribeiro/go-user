@@ -234,6 +234,33 @@ describe("user detail", () => {
     expect(await screen.findByText("User deleted")).toBeInTheDocument();
   });
 
+  it("keeps focus on the delete button while it runs and ignores another press", async () => {
+    let finish!: (r: Response) => void;
+    const { sent } = mockFetch({
+      "GET /v1/users/1": () => versioned(ana),
+      "DELETE /v1/users/1": () => new Promise<Response>((resolve) => (finish = resolve)),
+      "GET /v1/users": listFrom({ users: [] }),
+    });
+    renderApp("/users/1");
+    await loaded();
+    const user = userEvent.setup();
+
+    await user.click(screen.getByRole("button", { name: "Delete user" }));
+    const confirm = within(await screen.findByRole("dialog", { name: "Delete user?" })).getByRole("button", { name: "Delete user" });
+    await user.click(confirm);
+    await waitFor(() => expect(confirm).toHaveAttribute("aria-busy", "true"));
+    expect(confirm).toHaveAttribute("aria-disabled", "true");
+    expect(confirm).toBeEnabled();
+    expect(confirm).toHaveFocus();
+
+    await user.click(confirm);
+    await user.keyboard("{Enter}");
+    expect(sent("DELETE", "/v1/users/1")).toHaveLength(1);
+
+    finish(new Response(null, { status: 204 }));
+    await waitFor(() => expect(currentUrl()).toBe("/"));
+  });
+
   it("shows the not-found state on 404", async () => {
     mockFetch({ "GET /v1/users/42": () => problem(404, "Not Found", "user not found") });
     renderApp("/users/42");
