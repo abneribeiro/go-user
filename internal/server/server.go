@@ -51,8 +51,8 @@ func New(d Deps) http.Handler {
 
 // fallback answers what no route matches. A catch-all pattern on the mux would
 // turn every other method on every path into a 405, so the frontend stays off
-// it: GET and HEAD outside /v1/ get the app, the rest the mux's own 404 or 405
-// as problem+json.
+// it: GET and HEAD outside /v1/ get the app, and the mux's own 404 or 405
+// becomes problem+json.
 func fallback(mux *http.ServeMux, frontend http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		h, pattern := mux.Handler(r)
@@ -61,8 +61,9 @@ func fallback(mux *http.ServeMux, frontend http.Handler) http.Handler {
 			return
 		}
 
-		// With no pattern, h is the mux's text/plain 404 or 405: run it on a
-		// scratch writer to learn which, and the Allow list of a 405.
+		// With no pattern, h is the mux's text/plain 404 or 405, or its redirect
+		// to the clean path: run it on a scratch writer to learn which, and the
+		// Allow list of a 405.
 		var s scratch
 		h.ServeHTTP(&s, r)
 
@@ -70,6 +71,8 @@ func fallback(mux *http.ServeMux, frontend http.Handler) http.Handler {
 		case s.status == http.StatusMethodNotAllowed:
 			w.Header().Set("Allow", s.Header().Get("Allow"))
 			problem.Write(w, http.StatusMethodNotAllowed, "use one of the methods listed in Allow")
+		case s.status != http.StatusNotFound:
+			h.ServeHTTP(w, r)
 		case isPage(r):
 			frontend.ServeHTTP(w, r)
 		default:

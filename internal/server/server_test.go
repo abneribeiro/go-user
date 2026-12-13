@@ -143,6 +143,29 @@ func TestUnmatchedRequestsAreProblems(t *testing.T) {
 	}
 }
 
+// An unclean path gets the mux's redirect to its clean form, routed or not.
+func TestUncleanPathsRedirect(t *testing.T) {
+	h := newTestHandler(nil)
+
+	cases := []struct{ method, target, location string }{
+		{http.MethodGet, "//healthz", "/healthz"},
+		{http.MethodGet, "//v1/nope", "/v1/nope"},
+		{http.MethodGet, "/users/../v1/nope", "/v1/nope"},
+		{http.MethodHead, "//users/42", "/users/42"},
+		{http.MethodDelete, "//v1/users", "/v1/users"},
+	}
+	for _, c := range cases {
+		t.Run(c.method+" "+c.target, func(t *testing.T) {
+			rec := httptest.NewRecorder()
+			h.ServeHTTP(rec, httptest.NewRequest(c.method, c.target, nil))
+
+			if loc := rec.Header().Get("Location"); rec.Code < 300 || rec.Code > 399 || loc != c.location {
+				t.Fatalf("status = %d, Location = %q, wanted a redirect to %s", rec.Code, loc, c.location)
+			}
+		})
+	}
+}
+
 // The frontend owns every other GET and HEAD path, built or not.
 func TestFrontendServesAppRoutes(t *testing.T) {
 	h := newTestHandler(nil)
