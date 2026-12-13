@@ -78,7 +78,7 @@ github actions, on pushes to `main` and on pull requests. a newer push cancels t
 | `lint`        | `make lint`                                                       |
 | `test`        | `make test-race`                                                  |
 | `integration` | `make test-integration` against a `postgres:16` service           |
-| `web`         | `npm ci`, typecheck, lint, test, build and playwright in `web/`   |
+| `web`         | `make web-test`, `make web-build` and `make web-e2e`              |
 | `docker`      | builds the image with buildx, layers cached in the actions cache  |
 
 -   the jobs run in parallel; `setup-go` caches modules and build output keyed on `go.sum`, `setup-node` caches npm keyed on `web/package-lock.json`

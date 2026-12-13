@@ -59,9 +59,6 @@ jobs:
 
   web:
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: web
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -70,13 +67,10 @@ jobs:
           cache: npm
           cache-dependency-path: web/package-lock.json
 
-      - run: npm ci
-      - run: npm run typecheck
-      - run: npm run lint
-      - run: npm test
-      - run: npm run build
-      - run: npx playwright install --with-deps chromium --only-shell
-      - run: npm run e2e
+      - run: make web-test
+      - run: make web-build
+      - run: npx --prefix web playwright install --with-deps chromium --only-shell
+      - run: make web-e2e
 
   docker:
     runs-on: ubuntu-latest
