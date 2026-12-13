@@ -13,6 +13,8 @@ internal/logger/      slog handler that adds the request id
 internal/problem/     rfc 9457 problem+json responses
 internal/server/      routes and the middleware chain
 internal/user/        the users feature: model, validation, handlers, repository, seed
+internal/web/         the embedded frontend build and the spa fallback
+web/                  the frontend source: vite, svelte 5, typescript
 ```
 
 -   one package per feature: `internal/user` owns its http handlers, its sql and its errors
@@ -33,6 +35,28 @@ middlewares, outermost first:
 | 7     | `TimeoutHandler`  | `503` once a handler runs past `HANDLER_TIMEOUT`            |
 
 then `http.ServeMux` routes by method and path, with no router dependency.
+
+## **frontend**
+
+`internal/web` embeds `internal/web/dist` with `go:embed all:dist` and registers two patterns:
+
+| pattern    | serves                                                                 |
+|------------|------------------------------------------------------------------------|
+| `GET /v1/` | `404` as `problem+json`: a mistyped api path never gets the app        |
+| `GET /`    | a file from the build if the path names one, else `index.html` with `200`, so `/users/42` survives a reload |
+
+-   the mux picks the most specific pattern, so every api route, `/healthz`, `/readyz` and the docs still win over `GET /`
+-   both patterns are `GET` only, so a wrong method on a real route is still the mux's `405` with `Allow`. the cost: a write to a path nobody serves is a `405` too, not a `404`
+-   paths are cleaned against `/` before the lookup, and directories are never listed
+-   a missing file under `assets/` is a `404`: an old tab asking for a hashed bundle from the previous deploy gets an error, not html it would try to run as a script
+-   without a build, every path the frontend owns serves a short page that says to run `make web-build`
+
+| response                | `Cache-Control`                       |
+|-------------------------|---------------------------------------|
+| `assets/*`              | `public, max-age=31536000, immutable`: vite puts a content hash in each name |
+| everything else         | `no-cache`: revalidated, so a deploy shows up on the next load |
+
+html responses also carry a `Content-Security-Policy` that allows only same-origin scripts, styles, fonts and requests (plus `data:` images), no framing, and no inline code: the vite build emits none.
 
 ## **errors**
 

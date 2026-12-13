@@ -13,7 +13,8 @@
 -   errors as `application/problem+json` (rfc 9457), from a single domain-to-status translation point
 -   structured logging with `log/slog`, request ids threaded through `context.Context`
 -   openapi 3.1 spec served with scalar and swagger ui
--   stack: `go 1.26`, `postgres 16`, `docker`
+-   a svelte frontend in `web/`, built with vite and embedded in the binary with `go:embed`: one process, one origin, no cors
+-   stack: `go 1.26`, `postgres 16`, `svelte 5`, `vite`, `docker`
 
 ## **design & trade-offs**
 
@@ -25,14 +26,17 @@
 
 ## **quickstart**
 
-needs go 1.26 and either docker or a running postgres.
+needs go 1.26 and either docker or a running postgres. the frontend also needs node 22.
 
 ```bash
 cp .env.example .env
 make db-up      # postgres on localhost:5433, with a users_test database
 make run        # api on localhost:8080
 make seed       # optional: ten sample users, safe to run twice
+make web-build  # optional: the ui, embedded on the next make run
 ```
+
+the ui is at [localhost:8080](http://localhost:8080) once built; without a build, `/` says so and the api works as usual. for frontend work, `make web-dev` serves it on [localhost:5173](http://localhost:5173) with hot reload and proxies the api to the `PORT` from `.env` (`8080` by default).
 
 then open [localhost:8080/docs](http://localhost:8080/docs) (scalar) or [localhost:8080/swagger](http://localhost:8080/swagger) (swagger ui). the raw spec is at `/openapi.yaml`.
 
@@ -50,6 +54,7 @@ make test               # unit tests, no external dependencies
 make test-race          # same, with the race detector
 make test-integration   # repository and full http flow against real postgres
 make lint               # gofmt and go vet
+make web-test           # frontend typecheck, lint and tests
 ```
 
 details on the integration database and ci are in [development](docs/development.md).
@@ -58,7 +63,7 @@ details on the integration database and ci are in [development](docs/development
 
 -   [api reference and configuration](docs/api.md)
 -   [architecture](docs/architecture.md): layout, request lifecycle, errors and persistence
--   [development](docs/development.md): local setup, docker, testing and ci
+-   [development](docs/development.md): local setup, frontend, docker, testing and ci
 -   the design decisions behind this code (native routing, hand-written middleware, embedded migrations, `problem+json`) are walked through in [building a rest api in go without frameworks](https://www.abneribeiro.com/go-crud)
 
 ## **license**
