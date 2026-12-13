@@ -80,7 +80,7 @@ func (f *fakeRepo) Delete(_ context.Context, id int64) error {
 func newTestServer(t *testing.T) (*http.ServeMux, *fakeRepo) {
 	t.Helper()
 	repo := newFake()
-	h := NewHandler(repo, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	h := NewHandler(repo, slog.New(slog.DiscardHandler))
 	mux := http.NewServeMux()
 	h.RegisterRoutes(mux)
 	return mux, repo
