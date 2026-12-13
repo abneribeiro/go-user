@@ -57,7 +57,7 @@ async function request<T>(path: string, opts: RequestOptions = {}): Promise<RawR
     });
   } catch (err) {
     if (err instanceof DOMException && err.name === "AbortError") throw err;
-    throw new ApiError(0, "Network error", "Could not reach the api. Check that it is running.", requestId);
+    throw new ApiError(0, "Network error", "Could not reach the API. Check that it is running.", requestId);
   }
 
   const id = res.headers.get("X-Request-ID") ?? requestId;

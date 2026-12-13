@@ -51,7 +51,11 @@ describe("api client", () => {
 
   it("maps a network failure to status 0", async () => {
     vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("Failed to fetch")));
-    await expect(listUsers({ limit: 20, offset: 0 })).rejects.toMatchObject({ status: 0 });
+    await expect(listUsers({ limit: 20, offset: 0 })).rejects.toMatchObject({
+      status: 0,
+      title: "Network error",
+      detail: "Could not reach the API. Check that it is running.",
+    });
   });
 
   it("sends a valid request id", async () => {

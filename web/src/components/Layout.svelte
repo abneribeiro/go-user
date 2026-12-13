@@ -6,7 +6,7 @@
 
   const ready = useReady();
   const state = $derived(ready.isPending ? "checking" : ready.data ? "ready" : "down");
-  const labels = { checking: "Checking api", ready: "API ready", down: "API unavailable" } as const;
+  const labels = { checking: "Checking API", ready: "API ready", down: "API unavailable" } as const;
 </script>
 
 <div class="shell">

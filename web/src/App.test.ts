@@ -3,6 +3,12 @@ import { describe, expect, it } from "vitest";
 import { mockFetch, problem, renderApp } from "./test/render";
 
 describe("app shell", () => {
+  it("shows the api as being checked until it answers", async () => {
+    mockFetch({ "GET /readyz": () => new Promise<Response>(() => {}) });
+    renderApp("/");
+    expect(await screen.findByText("Checking API")).toBeInTheDocument();
+  });
+
   it("shows the api as ready", async () => {
     mockFetch({});
     renderApp("/");
