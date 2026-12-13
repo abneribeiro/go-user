@@ -171,10 +171,16 @@ func decode(r *http.Request, dst any) error {
 	if err := dec.Decode(dst); err != nil {
 		return err
 	}
-	if err := dec.Decode(&struct{}{}); !errors.Is(err, io.EOF) {
+	err := dec.Decode(&struct{}{})
+	var maxErr *http.MaxBytesError
+	switch {
+	case errors.Is(err, io.EOF):
+		return nil
+	case errors.As(err, &maxErr):
+		return err
+	default:
 		return errSingleObject
 	}
-	return nil
 }
 
 func writeDecodeErr(w http.ResponseWriter, err error) {
@@ -183,7 +189,6 @@ func writeDecodeErr(w http.ResponseWriter, err error) {
 	var synErr *json.SyntaxError
 
 	switch {
-	// Checked first: a body cut at the limit also surfaces as a SyntaxError.
 	case errors.As(err, &maxErr):
 		problem.Write(w, http.StatusRequestEntityTooLarge,
 			fmt.Sprintf("body must not exceed %d bytes", maxErr.Limit))

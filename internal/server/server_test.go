@@ -90,17 +90,26 @@ func TestUserRoutesRequireJSON(t *testing.T) {
 }
 
 func TestOversizedBodyIs413(t *testing.T) {
-	body := `{"name":"` + strings.Repeat("a", 1<<20) + `"}`
-	req := httptest.NewRequest(http.MethodPost, "/v1/users", strings.NewReader(body))
-	req.Header.Set("Content-Type", "application/json")
-	rec := httptest.NewRecorder()
-	newTestHandler(nil).ServeHTTP(rec, req)
+	h := newTestHandler(nil)
 
-	if rec.Code != http.StatusRequestEntityTooLarge {
-		t.Fatalf("status = %d, wanted 413", rec.Code)
+	cases := []struct{ name, body string }{
+		{"long value", `{"name":"` + strings.Repeat("a", 1<<20) + `"}`},
+		{"padding after the object", `{"name":"a","email":"a@example.com"}` + strings.Repeat(" ", 1<<20)},
 	}
-	if ct := rec.Header().Get("Content-Type"); ct != "application/problem+json" {
-		t.Errorf("Content-Type = %q, wanted application/problem+json", ct)
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			req := httptest.NewRequest(http.MethodPost, "/v1/users", strings.NewReader(c.body))
+			req.Header.Set("Content-Type", "application/json")
+			rec := httptest.NewRecorder()
+			h.ServeHTTP(rec, req)
+
+			if rec.Code != http.StatusRequestEntityTooLarge {
+				t.Fatalf("status = %d, wanted 413 (%s)", rec.Code, rec.Body)
+			}
+			if ct := rec.Header().Get("Content-Type"); ct != "application/problem+json" {
+				t.Errorf("Content-Type = %q, wanted application/problem+json", ct)
+			}
+		})
 	}
 }
 
