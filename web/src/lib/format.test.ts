@@ -18,6 +18,8 @@ describe("formatRelative", () => {
     [-2 * 86_400, -2, "day"],
     [-90 * 86_400, -3, "month"],
     [-400 * 86_400, -1, "year"],
+    [-(59 * 60 + 40), -1, "hour"],
+    [-(23 * 3600 + 50 * 60), -1, "day"],
     [2 * 3600, 2, "hour"],
   ])("puts %ss in the largest unit it fills", (secs, value, unit) => {
     expect(formatRelative(at(secs), now)).toBe(rtf.format(value, unit));
