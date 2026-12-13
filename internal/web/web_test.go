@@ -145,8 +145,7 @@ func TestTraversalStaysInDist(t *testing.T) {
 		"dist/index.html": {Data: []byte(indexHTML)},
 	}))
 
-	// The mux redirects these to a clean path before they get here; the
-	// handler must hold on its own.
+	// The mux redirects a literal "..", but an escaped one gets here as is.
 	for _, target := range []string{
 		"/../go.mod",
 		"/%2e%2e/go.mod",
