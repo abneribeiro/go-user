@@ -66,8 +66,7 @@
 
   // A 409 or 422 lands on a field: move focus there so it is announced.
   $effect(() => {
-    const fields = mapServerError(error).fields;
-    const k = order.find((key) => fields[key]);
+    const k = order.find((key) => server.fields[key]);
     if (k) inputs[k]?.focus();
   });
 
