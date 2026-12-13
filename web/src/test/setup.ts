@@ -1,8 +1,8 @@
 import "@testing-library/jest-dom/vitest";
-import { cleanup } from "@testing-library/svelte";
 import { afterEach } from "vitest";
 
-afterEach(() => cleanup());
+// @testing-library/svelte unmounts after each test on its own, vitest globals being on.
+afterEach(() => vi.unstubAllGlobals());
 
 // jsdom has no showModal/close on <dialog>: a minimal stand-in, only when missing.
 if (typeof HTMLDialogElement !== "undefined") {

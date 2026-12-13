@@ -1,18 +1,10 @@
 import { screen, waitFor } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
-import { afterEach, describe, expect, it } from "vitest";
-import { currentUrl, json, mockFetch, problem, renderApp } from "../test/render";
+import { describe, expect, it } from "vitest";
+import { ana } from "../test/fixtures";
+import { currentUrl, listFrom, mockFetch, problem, renderApp, versioned } from "../test/render";
 
-const created = {
-  id: 7,
-  name: "Ana Lima",
-  email: "ana@example.com",
-  version: 1,
-  created_at: "2026-01-01T00:00:00Z",
-  updated_at: "2026-01-01T00:00:00Z",
-};
-
-afterEach(() => vi.unstubAllGlobals());
+const created = { ...ana, id: 7, name: "Ana Lima", version: 1 };
 
 async function fill(name: string, email: string) {
   const user = userEvent.setup();
@@ -21,13 +13,11 @@ async function fill(name: string, email: string) {
   return user;
 }
 
-const posts = (calls: Request[]) => calls.filter((c) => c.method === "POST");
-
 describe("new user", () => {
   it("creates a user with a normalized body and opens it", async () => {
-    const { calls } = mockFetch({
-      "POST /v1/users": () => json(created, 201, "application/json", { ETag: '"1"', Location: "/v1/users/7" }),
-      "GET /v1/users/7": () => json(created, 200, "application/json", { ETag: '"1"' }),
+    const { sent } = mockFetch({
+      "POST /v1/users": () => versioned(created, 201),
+      "GET /v1/users/7": () => versioned(created),
     });
     renderApp("/users/new");
 
@@ -35,19 +25,17 @@ describe("new user", () => {
     await user.click(screen.getByRole("button", { name: "Create user" }));
 
     await waitFor(() => expect(currentUrl()).toBe("/users/7"));
-    expect(await posts(calls)[0]!.json()).toEqual({ name: "Ana Lima", email: "ana@example.com" });
+    expect(await sent("POST", "/v1/users")[0]!.json()).toEqual({ name: "Ana Lima", email: "ana@example.com" });
     expect(await screen.findByText("User created")).toBeInTheDocument();
     expect(await screen.findByRole("heading", { level: 1, name: "Ana Lima" })).toBeInTheDocument();
   });
 
   it("submits with enter", async () => {
-    const { calls } = mockFetch({
-      "POST /v1/users": () => json(created, 201, "application/json", { ETag: '"1"' }),
-    });
+    const { sent } = mockFetch({ "POST /v1/users": () => versioned(created, 201) });
     renderApp("/users/new");
     const user = await fill("Ana Lima", "ana@example.com");
     await user.keyboard("{Enter}");
-    await waitFor(() => expect(posts(calls)).toHaveLength(1));
+    await waitFor(() => expect(sent("POST", "/v1/users")).toHaveLength(1));
   });
 
   it("blocks an invalid draft without a request and focuses the first bad field", async () => {
@@ -61,7 +49,7 @@ describe("new user", () => {
     expect(screen.getByText("Use a plain address like name@example.com.")).toBeInTheDocument();
     expect(screen.getByLabelText("Name")).toHaveFocus();
     expect(screen.getByLabelText("Name")).toHaveAttribute("aria-invalid", "true");
-    expect(posts(calls)).toHaveLength(0);
+    expect(calls).toHaveLength(0);
 
     // Errors follow the draft live after the first attempt.
     await user.type(screen.getByLabelText("Name"), "Ana");
@@ -123,7 +111,7 @@ describe("new user", () => {
   });
 
   it("cancel goes back to the list", async () => {
-    mockFetch({ "GET /v1/users": () => json({ items: [], total: 0, limit: 20, offset: 0 }) });
+    mockFetch({ "GET /v1/users": listFrom({ users: [] }) });
     renderApp("/users/new");
     await userEvent.setup().click(screen.getByRole("button", { name: "Cancel" }));
     expect(currentUrl()).toBe("/");

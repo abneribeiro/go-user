@@ -1,33 +1,30 @@
-import { afterEach, describe, expect, it } from "vitest";
-import { json, mockFetch, problem } from "../test/render";
+import { describe, expect, it } from "vitest";
+import { ana } from "../test/fixtures";
+import { json, mockFetch, problem, versioned } from "../test/render";
 import { ApiError, checkReady, createUser, deleteUser, getUser, listUsers, updateUser } from "./client";
-
-const alice = { id: 1, name: "Alice", email: "alice@example.com", version: 3, created_at: "2026-01-01T00:00:00Z", updated_at: "2026-01-02T00:00:00Z" };
-
-afterEach(() => vi.unstubAllGlobals());
 
 describe("api client", () => {
   it("lists with limit and offset", async () => {
-    const { calls } = mockFetch({ "GET /v1/users": () => json({ items: [alice], total: 1, limit: 20, offset: 40 }) });
+    const { calls } = mockFetch({ "GET /v1/users": () => json({ items: [ana], total: 1, limit: 20, offset: 40 }) });
     const page = await listUsers({ limit: 20, offset: 40 });
     expect(page.items).toHaveLength(1);
     expect(new URL(calls[0]!.url).search).toBe("?limit=20&offset=40");
   });
 
   it("reads the ETag on get", async () => {
-    mockFetch({ "GET /v1/users/1": () => json(alice, 200, "application/json", { ETag: '"3"' }) });
-    expect(await getUser(1)).toEqual({ data: alice, etag: '"3"' });
+    mockFetch({ "GET /v1/users/1": () => versioned(ana) });
+    expect(await getUser(1)).toEqual({ data: ana, etag: '"3"' });
   });
 
   it("sends a json body on create", async () => {
-    const { calls } = mockFetch({ "POST /v1/users": () => json(alice, 201, "application/json", { ETag: '"1"' }) });
-    await createUser({ name: "Alice", email: "alice@example.com" });
+    const { calls } = mockFetch({ "POST /v1/users": () => versioned(ana, 201) });
+    await createUser({ name: "Ana", email: "ana@example.com" });
     expect(calls[0]!.headers.get("Content-Type")).toBe("application/json");
-    expect(await calls[0]!.json()).toEqual({ name: "Alice", email: "alice@example.com" });
+    expect(await calls[0]!.json()).toEqual({ name: "Ana", email: "ana@example.com" });
   });
 
   it("sends If-Match on update and returns the new ETag", async () => {
-    const { calls } = mockFetch({ "PATCH /v1/users/1": () => json({ ...alice, version: 4 }, 200, "application/json", { ETag: '"4"' }) });
+    const { calls } = mockFetch({ "PATCH /v1/users/1": () => versioned({ ...ana, version: 4 }) });
     const res = await updateUser(1, { name: "Al" }, '"3"');
     expect(calls[0]!.headers.get("If-Match")).toBe('"3"');
     expect(await calls[0]!.json()).toEqual({ name: "Al" });

@@ -1,8 +1,6 @@
 import { screen } from "@testing-library/svelte";
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { mockFetch, problem, renderApp } from "./test/render";
-
-afterEach(() => vi.unstubAllGlobals());
 
 describe("app shell", () => {
   it("shows the api as ready", async () => {

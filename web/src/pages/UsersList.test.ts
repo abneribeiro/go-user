@@ -1,41 +1,12 @@
 import { screen, waitFor, within } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
-import { afterEach, describe, expect, it } from "vitest";
-import type { User } from "../api/types";
+import { describe, expect, it } from "vitest";
 import { formatDateTime } from "../lib/format";
-import { json, mockFetch, problem, renderApp } from "../test/render";
+import { ana, makeUsers } from "../test/fixtures";
+import { listFrom, mockFetch, problem, renderApp } from "../test/render";
 
-afterEach(() => vi.unstubAllGlobals());
-
-function makeUsers(n: number): User[] {
-  // Newest first, the way the api orders them (id DESC).
-  return Array.from({ length: n }, (_, i) => {
-    const id = n - i;
-    return {
-      id,
-      name: id === n ? "Ana Souza" : `User ${id}`,
-      email: id === n ? "ana@example.com" : `user${id}@example.com`,
-      version: 1 + (id % 3),
-      created_at: "2026-01-01T10:00:00Z",
-      updated_at: "2026-12-01T10:00:00Z",
-    };
-  });
-}
-
-/** A list endpoint backed by `db` that honours limit and offset. */
-function listFrom(db: { users: User[] }) {
-  return (req: Request) => {
-    const q = new URL(req.url).searchParams;
-    const limit = Number(q.get("limit"));
-    const offset = Number(q.get("offset"));
-    return json({ items: db.users.slice(offset, offset + limit), total: db.users.length, limit, offset });
-  };
-}
-
-const listCalls = (calls: Request[]) =>
-  calls
-    .filter((r) => r.method === "GET" && new URL(r.url).pathname === "/v1/users")
-    .map((r) => new URL(r.url).searchParams.toString());
+const listed = (sent: (method: string, path: string) => Request[]) =>
+  sent("GET", "/v1/users").map((r) => new URL(r.url).searchParams.toString());
 
 const dataRows = () => screen.getAllByRole("row").slice(1);
 const search = () => window.location.search;
@@ -54,8 +25,8 @@ describe("UsersList", () => {
     expect(first.getByText("rev")).toBeInTheDocument();
     expect(first.getByRole("button", { name: "Delete Ana Souza" })).toBeInTheDocument();
     const updated = first.getByText((_, el) => el?.tagName === "TIME");
-    expect(updated).toHaveAttribute("datetime", "2026-12-01T10:00:00Z");
-    expect(updated).toHaveAttribute("title", formatDateTime("2026-12-01T10:00:00Z"));
+    expect(updated).toHaveAttribute("datetime", ana.updated_at);
+    expect(updated).toHaveAttribute("title", formatDateTime(ana.updated_at));
     expect(screen.getByRole("table")).toBeInTheDocument();
     expect(screen.getAllByRole("columnheader").map((h) => h.getAttribute("scope"))).toEqual(Array(5).fill("col"));
     const nav = screen.getByRole("navigation", { name: "Pagination" });
@@ -63,35 +34,35 @@ describe("UsersList", () => {
   });
 
   it("sends limit and offset from the url", async () => {
-    const { calls } = mockFetch({ "GET /v1/users": listFrom({ users: makeUsers(45) }) });
+    const { sent } = mockFetch({ "GET /v1/users": listFrom({ users: makeUsers(45) }) });
     renderApp("/?limit=10&offset=20");
 
     expect(await screen.findByText("21–30 of 45")).toBeInTheDocument();
-    expect(listCalls(calls)).toEqual(["limit=10&offset=20"]);
+    expect(listed(sent)).toEqual(["limit=10&offset=20"]);
     expect(dataRows()).toHaveLength(10);
   });
 
   it("sanitizes a bad url instead of sending a request that would 400", async () => {
-    const { calls } = mockFetch({ "GET /v1/users": listFrom({ users: makeUsers(45) }) });
+    const { sent } = mockFetch({ "GET /v1/users": listFrom({ users: makeUsers(45) }) });
     renderApp("/?limit=500&offset=-3");
 
     expect(await screen.findByText("1–20 of 45")).toBeInTheDocument();
-    expect(listCalls(calls)).toEqual(["limit=20&offset=0"]);
+    expect(listed(sent)).toEqual(["limit=20&offset=0"]);
     await waitFor(() => expect(search()).toBe(""));
   });
 
   it("treats a non-numeric limit as the default", async () => {
-    const { calls } = mockFetch({ "GET /v1/users": listFrom({ users: makeUsers(45) }) });
+    const { sent } = mockFetch({ "GET /v1/users": listFrom({ users: makeUsers(45) }) });
     renderApp("/?limit=abc&offset=10");
 
     expect(await screen.findByText("11–30 of 45")).toBeInTheDocument();
-    expect(listCalls(calls)).toEqual(["limit=20&offset=10"]);
+    expect(listed(sent)).toEqual(["limit=20&offset=10"]);
     await waitFor(() => expect(search()).toBe("?offset=10"));
   });
 
   it("moves between pages with next and previous", async () => {
     const user = userEvent.setup();
-    const { calls } = mockFetch({ "GET /v1/users": listFrom({ users: makeUsers(45) }) });
+    const { sent } = mockFetch({ "GET /v1/users": listFrom({ users: makeUsers(45) }) });
     renderApp("/");
 
     await screen.findByText("1–20 of 45");
@@ -115,13 +86,13 @@ describe("UsersList", () => {
     await user.click(prev);
     expect(await screen.findByText("21–40 of 45")).toBeInTheDocument();
     // The test client has staleTime 0, so going back refetches the cached page in the background.
-    expect(listCalls(calls).slice(0, 3)).toEqual(["limit=20&offset=0", "limit=20&offset=20", "limit=20&offset=40"]);
-    expect(listCalls(calls).at(-1)).toBe("limit=20&offset=20");
+    expect(listed(sent).slice(0, 3)).toEqual(["limit=20&offset=0", "limit=20&offset=20", "limit=20&offset=40"]);
+    expect(listed(sent).at(-1)).toBe("limit=20&offset=20");
   });
 
   it("resets the offset when the page size changes", async () => {
     const user = userEvent.setup();
-    const { calls } = mockFetch({ "GET /v1/users": listFrom({ users: makeUsers(45) }) });
+    const { sent } = mockFetch({ "GET /v1/users": listFrom({ users: makeUsers(45) }) });
     renderApp("/?offset=20");
 
     await screen.findByText("21–40 of 45");
@@ -129,7 +100,7 @@ describe("UsersList", () => {
 
     expect(await screen.findByText("1–45 of 45")).toBeInTheDocument();
     expect(search()).toBe("?limit=50");
-    expect(listCalls(calls).at(-1)).toBe("limit=50&offset=0");
+    expect(listed(sent).at(-1)).toBe("limit=50&offset=0");
   });
 
   it("keeps the previous page on screen, busy, while the next one loads", async () => {
@@ -162,12 +133,12 @@ describe("UsersList", () => {
   });
 
   it("goes to the last page when the offset is past the end", async () => {
-    const { calls } = mockFetch({ "GET /v1/users": listFrom({ users: makeUsers(45) }) });
+    const { sent } = mockFetch({ "GET /v1/users": listFrom({ users: makeUsers(45) }) });
     renderApp("/?offset=100");
 
     expect(await screen.findByText("41–45 of 45")).toBeInTheDocument();
     expect(search()).toBe("?offset=40");
-    expect(listCalls(calls)).toEqual(["limit=20&offset=100", "limit=20&offset=40"]);
+    expect(listed(sent)).toEqual(["limit=20&offset=100", "limit=20&offset=40"]);
   });
 
   it("shows skeleton rows on the first load", async () => {
@@ -223,7 +194,7 @@ describe("UsersList", () => {
   it("deletes a user after confirming", async () => {
     const user = userEvent.setup();
     const db = { users: makeUsers(3) };
-    const { calls } = mockFetch({
+    const { sent } = mockFetch({
       "GET /v1/users": listFrom(db),
       "DELETE /v1/users/3": () => {
         db.users = db.users.filter((u) => u.id !== 3);
@@ -242,7 +213,7 @@ describe("UsersList", () => {
     const status = screen.getByRole("status");
     expect(status).toHaveAttribute("aria-live", "polite");
     expect(await within(status).findByText("User deleted")).toBeInTheDocument();
-    expect(calls.some((r) => r.method === "DELETE" && new URL(r.url).pathname === "/v1/users/3")).toBe(true);
+    expect(sent("DELETE", "/v1/users/3")).toHaveLength(1);
     await waitFor(() => expect(screen.queryByRole("link", { name: "Ana Souza" })).not.toBeInTheDocument());
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(screen.getByRole("heading", { level: 1 })).toHaveFocus();
@@ -250,14 +221,14 @@ describe("UsersList", () => {
 
   it("cancels without deleting", async () => {
     const user = userEvent.setup();
-    const { calls } = mockFetch({ "GET /v1/users": listFrom({ users: makeUsers(3) }) });
+    const { sent } = mockFetch({ "GET /v1/users": listFrom({ users: makeUsers(3) }) });
     renderApp("/");
 
     await user.click(await screen.findByRole("button", { name: "Delete Ana Souza" }));
     await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Cancel" }));
 
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-    expect(calls.some((r) => r.method === "DELETE")).toBe(false);
+    expect(sent("DELETE")).toHaveLength(0);
   });
 
   it("reopens the dialog after the browser closes it", async () => {
@@ -279,7 +250,7 @@ describe("UsersList", () => {
   it("tells the user when it was already deleted", async () => {
     const user = userEvent.setup();
     const db = { users: makeUsers(3) };
-    const { calls } = mockFetch({
+    const { sent } = mockFetch({
       "GET /v1/users": listFrom(db),
       "DELETE /v1/users/3": () => {
         db.users = db.users.filter((u) => u.id !== 3);
@@ -293,7 +264,7 @@ describe("UsersList", () => {
 
     expect(await screen.findByText("This user was already deleted")).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByRole("link", { name: "Ana Souza" })).not.toBeInTheDocument());
-    expect(listCalls(calls).length).toBeGreaterThan(1);
+    expect(listed(sent).length).toBeGreaterThan(1);
   });
 
   it("shows the api detail in the dialog when the delete fails", async () => {

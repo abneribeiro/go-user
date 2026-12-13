@@ -1,24 +1,10 @@
 import { screen, waitFor, within } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import type { User } from "../api/types";
 import { formatDateTime } from "../lib/format";
-import { currentUrl, json, mockFetch, problem, renderApp } from "../test/render";
-
-const ana: User = {
-  id: 1,
-  name: "Ana",
-  email: "ana@example.com",
-  version: 3,
-  created_at: "2026-01-01T10:00:00Z",
-  updated_at: "2026-01-02T10:00:00Z",
-};
-
-const versioned = (u: User, status = 200) => json(u, status, "application/json", { ETag: `"${u.version}"` });
-const userCalls = (calls: Request[], method: string) =>
-  calls.filter((c) => c.method === method && new URL(c.url).pathname.startsWith("/v1/users"));
-
-afterEach(() => vi.unstubAllGlobals());
+import { ana } from "../test/fixtures";
+import { currentUrl, listFrom, mockFetch, problem, renderApp, versioned } from "../test/render";
 
 async function loaded() {
   return screen.findByRole("heading", { level: 1 });
@@ -40,7 +26,7 @@ describe("user detail", () => {
   });
 
   it("sends only the changed fields with the ETag it read, then shows the new revision", async () => {
-    const { calls } = mockFetch({
+    const { sent } = mockFetch({
       "GET /v1/users/1": () => versioned(ana),
       "PATCH /v1/users/1": () => versioned({ ...ana, name: "Ana Lima", version: 4 }),
     });
@@ -56,7 +42,7 @@ describe("user detail", () => {
     await user.click(screen.getByRole("button", { name: "Save changes" }));
 
     expect(await screen.findByText("Changes saved")).toBeInTheDocument();
-    const [patch] = userCalls(calls, "PATCH");
+    const [patch] = sent("PATCH", "/v1/users/1");
     expect(patch!.headers.get("If-Match")).toBe('"3"');
     expect(await patch!.json()).toEqual({ name: "Ana Lima" });
 
@@ -117,13 +103,13 @@ describe("user detail", () => {
     });
 
     it("keep my changes re-sends only my fields with the new ETag", async () => {
-      const { calls } = setup();
+      const { sent } = setup();
       const { user } = await conflict();
 
       await user.click(screen.getByRole("button", { name: "Keep my changes" }));
       expect(await screen.findByText("Changes saved")).toBeInTheDocument();
 
-      const patches = userCalls(calls, "PATCH");
+      const patches = sent("PATCH", "/v1/users/1");
       expect(patches).toHaveLength(2);
       expect(patches[0]!.headers.get("If-Match")).toBe('"3"');
       expect(patches[1]!.headers.get("If-Match")).toBe('"4"');
@@ -135,7 +121,7 @@ describe("user detail", () => {
     });
 
     it("use their version resets the draft without another request", async () => {
-      const { calls } = setup();
+      const { sent } = setup();
       const { user } = await conflict();
 
       await user.click(screen.getByRole("button", { name: "Use their version" }));
@@ -144,16 +130,16 @@ describe("user detail", () => {
       expect(screen.getByLabelText("Name")).toHaveValue("Ana Souza");
       expect(screen.getByLabelText("Email")).toHaveValue("ana.souza@example.com");
       expect(screen.getByRole("button", { name: "Save changes" })).toBeDisabled();
-      expect(userCalls(calls, "PATCH")).toHaveLength(1);
+      expect(sent("PATCH", "/v1/users/1")).toHaveLength(1);
     });
 
     it("a second 412 shows the panel again instead of looping", async () => {
-      const { calls } = setup(() => problem(412, "Precondition Failed", "the user changed since you read it"));
+      const { sent } = setup(() => problem(412, "Precondition Failed", "the user changed since you read it"));
       const { user } = await conflict();
 
       await user.click(screen.getByRole("button", { name: "Keep my changes" }));
       expect(await screen.findByRole("alert", { name: "Someone else saved this user" })).toBeInTheDocument();
-      expect(userCalls(calls, "PATCH")).toHaveLength(2);
+      expect(sent("PATCH", "/v1/users/1")).toHaveLength(2);
     });
   });
 
@@ -173,10 +159,10 @@ describe("user detail", () => {
   });
 
   it("deletes after confirming and goes to the list", async () => {
-    const { calls } = mockFetch({
+    const { sent } = mockFetch({
       "GET /v1/users/1": () => versioned(ana),
       "DELETE /v1/users/1": () => new Response(null, { status: 204 }),
-      "GET /v1/users": () => json({ items: [], total: 0, limit: 20, offset: 0 }),
+      "GET /v1/users": listFrom({ users: [] }),
     });
     renderApp("/users/1");
     await loaded();
@@ -187,7 +173,7 @@ describe("user detail", () => {
     await user.click(within(dialog).getByRole("button", { name: "Delete user" }));
 
     await waitFor(() => expect(currentUrl()).toBe("/"));
-    expect(userCalls(calls, "DELETE")).toHaveLength(1);
+    expect(sent("DELETE", "/v1/users/1")).toHaveLength(1);
     expect(await screen.findByText("User deleted")).toBeInTheDocument();
   });
 
@@ -231,7 +217,7 @@ describe("user detail", () => {
     mockFetch({
       "GET /v1/users/1": () => versioned(ana),
       "DELETE /v1/users/1": () => new Promise<Response>((resolve) => (finish = resolve)),
-      "GET /v1/users": () => json({ items: [], total: 0, limit: 20, offset: 0 }),
+      "GET /v1/users": listFrom({ users: [] }),
     });
     renderApp("/users/1");
     await loaded();
@@ -269,6 +255,6 @@ describe("user detail", () => {
     const { calls } = mockFetch({});
     renderApp(`/users/${id}`);
     expect(await screen.findByRole("heading", { name: "This user does not exist." })).toBeInTheDocument();
-    expect(userCalls(calls, "GET")).toHaveLength(0);
+    expect(calls).toHaveLength(0);
   });
 });
